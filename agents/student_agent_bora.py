@@ -220,7 +220,7 @@ def after(board, reserves, player, move):
     execute_move(b, r, player, move)
     return b, r
 
-@register_agent("student_agent_mcts")          # do not change this string
+@register_agent("student_agent_bora")          # do not change this string
 class StudentAgent(Agent):
     def __init__(self):
         """Set up your agent. This runs once per game, before the first move, and must finish
