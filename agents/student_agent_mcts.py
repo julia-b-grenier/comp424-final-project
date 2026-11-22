@@ -92,7 +92,7 @@ class Node:
         board, reserves = copy_state(self.board, self.reserves)
         player = self.player
 
-        for _ in range(12):  # prevent infinite loops in cyclic games, limit depth to 12
+        for _ in range(3):  # prevent infinite loops in cyclic games, limit depth to 3
             move = random_move(board, reserves, player) # picking a random valid move
             if move is None:
                 return 0
