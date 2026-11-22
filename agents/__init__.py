@@ -1,8 +1,9 @@
 """The built-in agents. Importing this package registers all four of them."""
+
+# noqa: F401
+
 from . import random_agent, greedy_agent, human_agent, student_agent
 from . import student_agent_mcts
 from . import student_agent_eugenia 
 from . import student_agent_bora, student_agent_bora2
-from . import student_agent_julia, student_agent_julia2
-
-# noqa: F401
+from . import student_agent_julia, student_agent_julia2, student_agent_julia3, student_agent_julia4
