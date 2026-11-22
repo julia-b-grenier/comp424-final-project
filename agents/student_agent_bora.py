@@ -1,241 +1,238 @@
 """Student agent: edit ONLY this file."""
+from math import inf
+
 from agents.agent import Agent
+from helpers import (
+    get_valid_moves,
+    execute_move,
+    check_winner,
+    copy_state,
+    top_view,
+    LINES,
+)
 from store import register_agent
-from helpers import (Move, get_valid_moves, execute_move, check_winner,
-                     check_endgame, random_move, copy_state, top_view)
-from constants import *
-import numpy as np
-import time
-import random
-import math
+import constants
 
+WIN_SCORE = 100000 # Ensure agent prioritizes win over any heuristic score
 
-class Node:
-    def __init__(self, board, depth, reserves, parent=None, player=None, action=None, untried_moves=None):
-        self.wins = 0.0
-        self.visits = 0
-        self.children = []
-
-        self.board = board
-        self.parent = parent
-        self.reserves = reserves
-        self.player = player
-        self.action = action
-        self.depth = depth
-
-        # Check winner right after parent's move (self.opposite_player() is last_mover)
-        self.winner = check_winner(self.board, self.opposite_player()) if parent is not None else 0
-
-        if self.winner != 0 or self.depth >= 20:
-            self.untried_moves = []
-        elif untried_moves is not None:
-            self.untried_moves = list(untried_moves)
-            random.shuffle(self.untried_moves)
-        else:
-            self.untried_moves = get_valid_moves(board, reserves, player)
-            random.shuffle(self.untried_moves)
-
-    def opposite_player(self):
-        if self.player == 1:
-            return 2
-        else:
-            return 1
-
-    # Check if node is terminal
-    def is_terminal(self):
-        # self.opposite_player() is the last_mover who created self.board
-        return (
-            self.winner != 0 or
-            len(self.untried_moves) == 0 or
-            self.depth >= 50
-        )
-
-    # Check if all actions are explored
-    def is_fully_expanded(self):
-        return len(self.untried_moves) == 0
-
-    # Expand node
-    def expand(self):
-        move = self.untried_moves.pop()
-
-        new_board, new_reserve = after(self.board, self.reserves, self.player, move)
-
-        child = Node(
-            new_board,
-            self.depth + 1,
-            reserves=new_reserve,
-            parent=self,
-            player=self.opposite_player(),
-            action=move
-        )
-        self.children.append(child)
-        return child
-
-    # Select best child using UCB
-    def best_child(self, c=1.4):
-        for child in self.children:
-            if child.visits == 0:
-                return child
-
-        def ucb(child):
-            exploit = child.wins / child.visits
-            explore = c * math.sqrt(math.log(self.visits) / child.visits)
-            return exploit + explore
-
-        return max(self.children, key=ucb)
-
-    def rollout(self):
-        # Check if the node is already won by the move that led here
-        if self.winner in (1, 2):
-            return self.winner
-
-        board, reserves = copy_state(self.board, self.reserves)
-        player = self.player
-
-        for _ in range(3):  # prevent infinite loops in cyclic games, limit depth to 3
-            move = random_move(board, reserves, player) # picking a random valid move
-            if move is None:
-                return 0
-            
-            execute_move(board, reserves, player, move)
-
-            # `player` just moved, so `player` is `last_mover`
-            winner = check_winner(board, player)
-            if winner in (1, 2):
-                return winner
-
-            player = 2 if player == 1 else 1
-
-        return 0
-
-    def backpropagate(self, winner):
-        node = self
-        while node is not None:
-            node.visits += 1
-            if winner in (1, 2):
-                if winner != node.player:
-                    node.wins += 1.0
-            else:
-                node.wins += 0.5
-            node = node.parent
-
-def get_tactical_moves(board, reserves, player, opponent, start_time, time_limit):
-    """Return (instant_winning_move, safe_moves_pool)."""
-    moves = get_valid_moves(board, reserves, player)
-    if not moves:
-        return None, []
-
-    non_suicidal = []
-    for mv in moves:
-        b, r = after(board, reserves, player, mv)
-        w = check_winner(b, player)
-        if w == player:
-            return mv, [mv]  # Instant win! Play immediately.
-        if w == opponent:
-            continue  # Uncovered opponent's line; never play this.
-        non_suicidal.append((mv, b, r))
-
-    if not non_suicidal:
-        return moves[0], moves
-
-    # Filter out moves where opponent can win immediately on the next turn
-    safe = []
-    for mv, b, r in non_suicidal:
-        if time.perf_counter() - start_time > time_limit * 0.4:
-            # Don't spend more than 40% of time budget on lookahead filtering
-            safe.append(mv)
-            continue
-
-        opp_moves = get_valid_moves(b, r, opponent)
-        opponent_wins = False
-        for om in opp_moves:
-            ob, _ = after(b, r, opponent, om)
-            if check_winner(ob, opponent) == opponent:
-                opponent_wins = True
-                break
-        if not opponent_wins:
-            safe.append(mv)
-
-    pool = safe if safe else [mv for mv, _, _ in non_suicidal]
-    return None, pool
-
-def mcts_search(initial_board, initial_reserves, player, opponent, start_time, time_limit, iterations=500):
-    win_move, candidate_moves = get_tactical_moves(
-        initial_board, initial_reserves, player, opponent, start_time, time_limit
-    )
-    if win_move is not None:
-        return win_move
-    if len(candidate_moves) == 1:
-        return candidate_moves[0]
-    
-    root = Node(
-        initial_board,
-        0,
-        initial_reserves,
-        parent=None,
-        player=player,
-        untried_moves=candidate_moves
-    )
-
-    if not root.untried_moves:
-        return None
-
-    for _ in range(iterations):
-        # Stop safely before hitting STEP_TIME_LIMIT
-        if time.perf_counter() - start_time > time_limit:
-            break
-
-        node = root
-
-        # Selection
-        while not node.is_terminal() and node.is_fully_expanded():
-            node = node.best_child()
-
-        # Expansion
-        if not node.is_terminal():
-            node = node.expand()
-
-        # Simulation
-        winner = node.rollout()
-
-        # Backpropagation
-        node.backpropagate(winner)
-
-    if not root.children:
-        return random.choice(root.untried_moves)
-
-    best = max(root.children, key=lambda c: c.visits)
-    return best.action
-
-def after(board, reserves, player, move):
-    """Return the position after `player` plays `move`. The original arrays are not changed.
-
-    Takes:   board, reserves - the position before the move.
-             player          - the player who moves, 1 or 2.
-             move            - a legal Move for that player.
-    Returns: (board, reserves), new arrays with the move played.
-    Example: b2, r2 = after(board, reserves, 1, Move(None, (0, 0), LARGE))
-    """
-    b, r = copy_state(board, reserves)
-    execute_move(b, r, player, move)
-    return b, r
-
-@register_agent("student_agent_mcts")          # do not change this string
+@register_agent("student_agent_bora") # do not change this string
 class StudentAgent(Agent):
+
     def __init__(self):
-        """Set up your agent. This runs once per game, before the first move, and must finish
-        within INIT_TIME_LIMIT seconds."""
         super().__init__()
-        self.name = "StudentAgent"
+        self.depth = 2       # Agent searches two moves ahead (explore 2 levels of game tree)
+        self.turn_count = 0  # Keep track nb turns our agent has played
 
+    def evaluate(self, board, reserves, player, opponent):
+        """Score lines, threats, and reserves from player's perspective."""
+        top_owners, top_sizes = top_view(board)
+        owners = top_owners.tolist()
+        sizes = top_sizes.tolist()
+        stock = reserves.tolist()
+        length = constants.WIN_LENGTH
+        line_weights = (0, 4, 36, 0) if length == 3 else (0, 4, 16, 56, 0) # weights for lines of length 0, 1, 2, 3, 4
+
+        scores = {}
+        for side, other in ((player, opponent), (opponent, player)):
+            reserve = stock[side]
+            score = reserve[0] + 2 * reserve[1] + 4 * reserve[2]
+            largest_reserve = next(
+                (size for size in (2, 1, 0) if reserve[size]), -1
+            )
+            movable = []
+            if constants.ALLOW_MOVES:
+                movable = [
+                    (r, c, sizes[r][c])
+                    for r, row in enumerate(owners)
+                    for c, owner in enumerate(row)
+                    if owner == side
+                ]
+
+            # threat_cells: cells that can be filled to create a winning line
+            threat_cells = set()
+            for line in LINES[length]:
+                if any(owners[r][c] == constants.OBSTACLE for r, c in line):
+                    continue
+
+                controlled = [(r, c) for r, c in line if owners[r][c] == side]
+                if not controlled:
+                    continue
+
+                gaps = [(r, c) for r, c in line if owners[r][c] != side]
+                blockers = [(r, c) for r, c in gaps if owners[r][c] == other]
+                if all(sizes[r][c] < constants.LARGE for r, c in blockers):
+                    line_score = line_weights[len(controlled)]
+                    line_score += 3 * sum(
+                        sizes[r][c] == constants.LARGE for r, c in controlled
+                    )
+                    score += line_score / (3 ** len(blockers))
+
+                if len(gaps) == 1:
+                    r, c = gaps[0]
+                    gap_size = sizes[r][c]
+                    if largest_reserve > gap_size or any(
+                        size > gap_size and (sr, sc) not in line
+                        for sr, sc, size in movable
+                    ):
+                        threat_cells.add((r, c))
+
+                    # lifting the blocker would expose a winning line
+                    if blockers and constants.ALLOW_MOVES:
+                        for size in range(gap_size - 1, -1, -1):
+                            hidden = board[r, c, size]
+                            if hidden != constants.EMPTY:
+                                if hidden == side:
+                                    score += 20
+                                break
+            
+            # add points for each threat cell, and bonus if multiple threats
+            score += 32 * len(threat_cells)
+            if len(threat_cells) >= 2:
+                score += 80
+            scores[side] = score
+
+        # positive score if we have more points than opponent, negative if opponent has more
+        return scores[player] - scores[opponent]
+
+    # reserves: remaining unused pieces
+    # depth: how many more moves to search
+    # maximizing_player: boolean that indicates if it's our agent's turn
+    # alpha: best score max can guarantee so far
+    # beta: best score min player can guarantee so far
+    # player: our player id
+    def minimax(self, board, reserves, depth,
+                maximizing_player, alpha, beta,
+                player, opponent, last_mover, ply):
+
+        # Check if the game has ended
+        winner = check_winner(board, last_mover)
+
+        if winner == player:
+            return WIN_SCORE
+
+        if winner == opponent:
+            return -WIN_SCORE
+
+        # If nobody won yet, game is a draw after 100 plies
+        if ply >= constants.MAX_PLIES:
+            return 0
+
+        if depth == 0:
+            return self.evaluate(board, reserves, player, opponent)
+
+        current_player = player if maximizing_player else opponent
+        moves = get_valid_moves(board, reserves, current_player)
+        if not moves:
+            if constants.ALLOW_MOVES:
+                return -WIN_SCORE if maximizing_player else WIN_SCORE
+            if not get_valid_moves(board, reserves, 3 - current_player):
+                return 0
+            return self.minimax(
+                board, reserves, depth - 1, not maximizing_player,
+                alpha, beta, player, opponent, last_mover, ply + 1,
+            )
+
+        if maximizing_player:
+            best = -float("inf")
+
+            for move in moves:
+                # Simulate the move on a copy so the original board
+                # and reserves aren't modified
+                next_board, next_reserves = copy_state(board, reserves)
+                execute_move(next_board, next_reserves,
+                             current_player, move)
+
+                # Score we get after recursively going down
+                # Minimax tree and evaluating leaf nodes
+                val = self.minimax(
+                    next_board, next_reserves,
+                    depth - 1, False,
+                    alpha, beta, player, opponent,
+                    current_player,
+                    ply + 1
+                )
+
+                best = max(best, val)
+                alpha = max(alpha, best)
+
+                # Prune
+                if beta <= alpha:
+                    break
+
+            return best
+
+        else:
+            best = float("inf")
+
+            for move in moves:
+                next_board, next_reserves = copy_state(board, reserves)
+                execute_move(next_board, next_reserves,
+                             current_player, move)
+
+                val = self.minimax(
+                    next_board, next_reserves,
+                    depth - 1, True,
+                    alpha, beta, player, opponent,
+                    current_player,
+                    ply + 1
+                )
+
+                best = min(best, val)
+                beta = min(beta, best)
+
+                # Prune
+                if beta <= alpha:
+                    break
+
+            return best
+
+    # Choose which move our agent should play
+    # (Returns best legal move found by alpha-beta)
     def step(self, board, reserves, player, opponent):
-        """Return the Move you want to play.
+        # Keep track current ply
+        # * 2 bc two players alternate turn
+        # If we're player 1, player - 1 = 0.
+        # If we're player 2, player - 1 = 1
+        # bc player 1 alr made one extra move before us
+        current_ply = 2 * self.turn_count + (player - 1)
+        self.turn_count += 1
 
-        Takes: board, reserves - your own copies of the current position.
-               player, opponent - your player number (1 or 2) and the other one.
-        Agent.step in agents/agent.py explains each argument and the time limit.
-        """
-        start = time.perf_counter()
-        # Leave a 0.1s safety margin below STEP_TIME_LIMIT
-        budget = max(0.05, STEP_TIME_LIMIT - 0.1)
-        return mcts_search(board, reserves, player, opponent, start, budget, iterations=1000)
+        moves = get_valid_moves(board, reserves, player)
+        if not moves:
+            return None
+
+        # Initialize best move and score
+        best_move = moves[0]
+        best_score = -inf
+
+        alpha = -inf
+        beta = inf
+
+        # Keep track of which move gives us the highest minimax score
+        for move in moves:
+            # Copy board and reserves
+            next_board, next_reserves = copy_state(board, reserves)
+            # Simulate our move
+            execute_move(next_board, next_reserves, player, move)
+
+            # Call minimax to explore opponent's possible responses
+            score = self.minimax(
+                next_board,
+                next_reserves,
+                self.depth - 1,
+                False,
+                alpha,
+                beta,
+                player,
+                opponent,
+                player,
+                current_ply + 1
+            )
+
+            if score > best_score:
+                best_score = score
+                best_move = move
+
+            alpha = max(alpha, best_score)
+
+        return best_move
