@@ -1,208 +1,562 @@
-"""Student agent: edit ONLY this file."""
-from math import inf
-
+import time
 from agents.agent import Agent
-from helpers import (
-    get_valid_moves,
-    execute_move,
-    check_winner,
-    copy_state,
-    top_view,
-    LINES,
-)
+from helpers import Move, LINES
 from store import register_agent
 import constants
 
-WIN_SCORE = 100000 # Ensure agent prioritizes win over any heuristic score
+MATE = 1000000
+INF = 2000000
+EXACT, LOWER, UPPER = 0, 1, 2
 
-@register_agent("student_agent") # do not change this string
+# Each stack is six bits: two owner bits per size.
+TOP_OWNER = [0] * 64
+TOP_SIZE = [-1] * 64
+REVEAL = [[0] * 3 for _ in range(64)]
+
+for x in range(64):
+    for s in (2, 1, 0):
+        p = (x >> (2 * s)) & 3
+        if p:
+            TOP_OWNER[x], TOP_SIZE[x] = p, s
+            break
+    for s in range(3):
+        for low in range(s - 1, -1, -1):
+            p = (x >> (2 * low)) & 3
+            if p:
+                REVEAL[x][s] = p
+                break
+
+
+class _Timeout(Exception):
+    pass
+
+
+@register_agent("student_agent")
 class StudentAgent(Agent):
-
     def __init__(self):
         super().__init__()
-        self.depth = 2       # Agent searches two moves ahead (explore 2 levels of game tree)
-        self.turn_count = 0  # Keep track nb turns our agent has played
+        self.name = "StudentAgentV3"
+        self.turn_count = 0
+        self.tt = {}
+        self.history = {}
+        self.nodes = 0
 
-    '''
-    Evaluation function
-    Only our pieces on a line: Add 10^n points (n = nb squares we control on that line)
-    Only opponent pieces on a line: Subtract 10^n points (n = nb squares opponent controls)
-    Both players have pieces on a line: Ignore that line (score 0)
-    --> We need to optimize this to consider covering opponent's piece
-    Line contains an obstacle: Ignore that line (score 0)
-    '''
-    def evaluate(self, board, player, opponent):
-        # Only consider pieces visible on top of each stack
-        # TODO: Improve
-        owners, sizes = top_view(board) # Get visible pieces
+    def _init_position(self, board, reserves):
+        self.cells = [0] * 16
+        self.owners = [0] * 16
+        self.sizes = [-1] * 16
+        self.obstacle = -1
+        self.bits = [0, 0, 0, 0]
+
+        for i in range(16):
+            r, c = divmod(i, 4)
+            if int(board[r, c, 0]) == 3:
+                self.obstacle = i
+                self.owners[i] = 3
+                self.bits[3] |= 1 << i
+                continue
+
+            x = sum(int(board[r, c, s]) << (2 * s) for s in range(3))
+            self.cells[i] = x
+            p = TOP_OWNER[x]
+            self.owners[i] = p
+            self.sizes[i] = TOP_SIZE[x]
+            if p:
+                self.bits[p] |= 1 << i
+
+        self.res = [
+            [int(reserves[p, s]) for s in range(3)]
+            for p in range(3)
+        ]
+
+        self.lines = tuple(
+            sum(1 << (4 * r + c) for r, c in line)
+            for line in LINES[constants.WIN_LENGTH]
+            if all(4 * r + c != self.obstacle for r, c in line)
+        )
+
+        self.cell_lines = [[] for _ in range(16)]
+        for mask in self.lines:
+            for i in range(16):
+                if mask & (1 << i):
+                    self.cell_lines[i].append(mask)
+
+        self.allow_moves = constants.ALLOW_MOVES
+        self.win_length = constants.WIN_LENGTH
+
+    def _apply(self, move, side):
+        src, dst, size = move
+
+        # Remove a moving piece from its source, revealing anything beneath.
+        if src >= 0:
+            if size == 2:
+                self.large_bits[side] &= ~(1 << src)
+
+            old = self.cells[src]
+            self.bits[side] &= ~(1 << src)
+            new = old & ~(3 << (2 * size))
+            self.cells[src] = new
+
+            p = TOP_OWNER[new]
+            self.owners[src] = p
+            self.sizes[src] = TOP_SIZE[new]
+
+            if p:
+                self.bits[p] |= 1 << src
+        else:
+            self.res[side][size] -= 1
+
+        old_dst_owner = self.owners[dst]
+        if old_dst_owner:
+            self.bits[old_dst_owner] &= ~(1 << dst)
+
+        self.cells[dst] |= side << (2 * size)
+
+        if size == 2:
+            self.large_bits[side] |= 1 << dst
+
+        self.owners[dst] = side
+        self.sizes[dst] = size
+        self.bits[side] |= 1 << dst
+
+    def _undo(self, move, side):
+        src, dst, size = move
+
+        self.bits[side] &= ~(1 << dst)
+
+        if size == 2:
+            self.large_bits[side] &= ~(1 << dst)
+
+        self.cells[dst] &= ~(3 << (2 * size))
+
+        p = TOP_OWNER[self.cells[dst]]
+        self.owners[dst] = p
+        self.sizes[dst] = TOP_SIZE[self.cells[dst]]
+
+        if p:
+            self.bits[p] |= 1 << dst
+
+        if src >= 0:
+            old_owner = self.owners[src]
+            if old_owner:
+                self.bits[old_owner] &= ~(1 << src)
+
+            self.cells[src] |= side << (2 * size)
+
+            if size == 2:
+                self.large_bits[side] |= 1 << src
+
+            self.owners[src] = side
+            self.sizes[src] = size
+            self.bits[side] |= 1 << src
+        else:
+            self.res[side][size] += 1
+
+    def _winner(self, mover):
+        # Opponent wins first if moving uncovered their completed line.
+        for p in (3 - mover, mover):
+            b = self.bits[p]
+            for mask in self.lines:
+                if b & mask == mask:
+                    return p
+        return 0
+
+    def _moves(self, side):
+        moves = []
+        targets = [[], [], []]
+
+        for dst in range(16):
+            if dst == self.obstacle:
+                continue
+
+            sz = self.sizes[dst]
+            for size in range(sz + 1, 3):
+                targets[size].append(dst)
+
+        # Placements from reserve.
+        for size in range(3):
+            if self.res[side][size]:
+                moves.extend(
+                    (-1, dst, size)
+                    for dst in targets[size]
+                )
+
+        # Relocations of visible pieces.
+        if self.allow_moves:
+            for src in range(16):
+                if self.owners[src] == side:
+                    size = self.sizes[src]
+                    moves.extend(
+                        (src, dst, size)
+                        for dst in targets[size]
+                        if dst != src
+                    )
+
+        return moves
+
+    def _evaluate(self, side):
+        opp = 3 - side
         score = 0
 
-        # Go through every line on the board (horiz, vert, diag)
-        # and collect owner + size of visible piece in each square of line
-        for line in LINES[constants.WIN_LENGTH]:
+        # Evaluate winning lines, including mixed lines that can be
+        # converted by covering an opponent's smaller pieces.
+        for mask in self.lines:
+            mine = (self.bits[side] & mask).bit_count()
+            theirs = (self.bits[opp] & mask).bit_count()
 
-            cells = []
-            sizes = []
-            for r, c in line:
-                cells.append(owners[r, c])
-                sizes.append(sizes[r, c])
-
-            # Don't evaluate line containing an obstacle
-            # since we can't win anyways
-            if constants.OBSTACLE in cells:
+            if not mine and not theirs:
                 continue
 
-            mine = cells.count(player)
-            theirs = cells.count(opponent)
+            for p, q, count, sign in (
+                    (side, opp, mine, 1),
+                    (opp, side, theirs, -1),
+            ):
+                if not count:
+                    continue
 
-            # Skip lines that containing both players
-            # (Heuristic currently only rewards lines controlled by 1 player)
-            if mine > 0 and theirs > 0:
-                continue
+                can_cover = False
+                for s in (1, 2):
+                    if self.res[p][s]:
+                        can_cover = True
+                        break
 
-            # Give higher scores to lines where we have more pieces
-            # Use exponential to reward lines that are closer to
-            # winning much more heavily
-            if mine > 0:
-                score += 10 ** mine # TODO: Replace arbitrary value
+                if not can_cover and self.allow_moves:
+                    can_cover = any(
+                        self.owners[i] == p
+                        and self.sizes[i] > 0
+                        and not (mask & (1 << i))
+                        for i in range(16)
+                    )
 
-            # Subtract points for lines where the opponent has pieces
-            # to discourage agent from choosing positions where
-            # opponent close to winning
-            if theirs > 0:
-                score -= 10 ** theirs
+                # An opponent's large piece cannot be covered.
+                impossible = bool(
+                    self.bits[q] & mask & self.large_bits[q]
+                )
+                if impossible:
+                    continue
+
+                if theirs if p == side else mine:
+                    if not can_cover:
+                        continue
+                    factor = 0.35
+                else:
+                    factor = 1.0
+
+                weights = (
+                    (0, 3, 20, 130, 1000)
+                    if self.win_length == 4
+                    else (0, 12, 95, 1000)
+                )
+
+                score += int(sign * factor * weights[count])
+
+        # Reward durable pieces and pieces suppressing opponents.
+        for i in range(16):
+            p = self.owners[i]
+            if p in (1, 2):
+                sign = 1 if p == side else -1
+                score += sign * (2 + 2 * self.sizes[i])
+
+                if (
+                        self.sizes[i]
+                        and REVEAL[self.cells[i]][self.sizes[i]] == 3 - p
+                ):
+                    score += sign * 3
+
+        # Reserve pieces provide future flexibility.
+        for s, w in ((0, 1), (1, 3), (2, 6)):
+            score += w * (
+                    self.res[side][s] - self.res[opp][s]
+            )
 
         return score
 
-    # reserves: remaining unused pieces
-    # depth: how many more moves to search
-    # maximizing_player: boolean that indicates if it's our agent's turn
-    # alpha: best score max can guarantee so far
-    # beta: best score min player can guarantee so far
-    # player: our player id
-    def minimax(self, board, reserves, depth,
-                maximizing_player, alpha, beta,
-                player, opponent, last_mover, ply):
+    def _rank(self, move, side, preferred=None):
+        if move == preferred:
+            return 10000000
 
-        # Check if the game has ended
-        winner = check_winner(board, last_mover)
+        src, dst, size = move
+        p = self.owners[dst]
 
-        if winner == player:
-            return WIN_SCORE
+        score = self.history.get((side, move), 0)
+        score += 5 * len(self.cell_lines[dst]) + 4 * size
 
-        if winner == opponent:
-            return -WIN_SCORE
+        if p == 3 - side:
+            score += 65 + 12 * (size - self.sizes[dst])
+        elif p == side:
+            score -= 22
 
-        # If nobody won yet, game is a draw after 100 plies
+        if src < 0:
+            score += 15 + 3 * size
+        else:
+            score -= 4 * len(self.cell_lines[src])
+
+            if REVEAL[self.cells[src]][size] == 3 - side:
+                score -= 35
+
+        return score
+
+    def _check_clock(self):
+        self.nodes += 1
+        if (
+                (self.nodes & 127) == 0
+                and time.perf_counter() >= self.deadline
+        ):
+            raise _Timeout
+
+    def _key(self, side, ply):
+        return (
+            bytes(self.cells),
+            bytes(self.res[1] + self.res[2]),
+            side,
+            min(100, constants.MAX_PLIES - ply),
+        )
+
+    def _has_one_move_win(self, side):
+        """Check whether a legal move wins immediately."""
+        occupied = self.bits[side]
+
+        if not any(
+                (occupied & mask).bit_count() >= self.win_length - 1
+                for mask in self.lines
+        ):
+            return False
+
+        for move in self._moves(side):
+            self._check_clock()
+            self._apply(move, side)
+
+            try:
+                if self._winner(side) == side:
+                    return True
+            finally:
+                self._undo(move, side)
+
+        return False
+
+    def _search(self, side, depth, alpha, beta, ply, winner=0):
+        self._check_clock()
+
+        if winner:
+            return (
+                MATE - ply
+                if winner == side
+                else -MATE + ply
+            )
+
         if ply >= constants.MAX_PLIES:
             return 0
 
-        current_player = player if maximizing_player else opponent
-        moves = get_valid_moves(board, reserves, current_player)
+        key = self._key(side, ply)
+        entry = self.tt.get(key)
+        preferred = entry[3] if entry else None
+        orig_alpha, orig_beta = alpha, beta
 
-        # Terminal state, stop searching and return heuristic
-        if depth == 0:
-            return self.evaluate(board, player, opponent)
+        if entry and entry[0] >= depth:
+            _, value, flag, _ = entry
 
-        if maximizing_player:
-            best = -float("inf")
+            if flag == EXACT:
+                return value
 
-            for move in moves:
-                # Simulate the move on a copy so the original board
-                # and reserves aren't modified
-                next_board, next_reserves = copy_state(board, reserves)
-                execute_move(next_board, next_reserves,
-                             current_player, move)
+            if flag == LOWER:
+                alpha = max(alpha, value)
+            else:
+                beta = min(beta, value)
 
-                # Score we get after recursively going down
-                # Minimax tree and evaluating leaf nodes
-                val = self.minimax(
-                    next_board, next_reserves,
-                    depth - 1, False,
-                    alpha, beta, player, opponent,
-                    current_player,
-                    ply + 1
-                )
+            if alpha >= beta:
+                return value
 
-                best = max(best, val)
-                alpha = max(alpha, best)
+        if depth <= 0:
+            # Never overlook an immediate win at a search leaf.
+            if self._has_one_move_win(side):
+                return MATE - ply - 1
+            return self._evaluate(side)
 
-                # Prune
-                if beta <= alpha:
-                    break
+        moves = self._moves(side)
 
-            return best
+        if not moves:
+            if self.allow_moves:
+                return -MATE + ply
 
-        else:
-            best = float("inf")
+            if not self._moves(3 - side):
+                return 0
 
-            for move in moves:
-                next_board, next_reserves = copy_state(board, reserves)
-                execute_move(next_board, next_reserves,
-                             current_player, move)
-
-                val = self.minimax(
-                    next_board, next_reserves,
-                    depth - 1, True,
-                    alpha, beta, player, opponent,
-                    current_player,
-                    ply + 1
-                )
-
-                best = min(best, val)
-                beta = min(beta, best)
-
-                # Prune
-                if beta <= alpha:
-                    break
-
-            return best
-
-    # Choose which move our agent should play
-    # (Returns best legal move found by alpha-beta)
-    def step(self, board, reserves, player, opponent):
-        # Keep track current ply
-        # * 2 bc two players alternate turn
-        # If we're player 1, player - 1 = 0.
-        # If we're player 2, player - 1 = 1
-        # bc player 1 alr made one extra move before us
-        current_ply = 2 * self.turn_count + (player - 1)
-        self.turn_count += 1
-
-        moves = get_valid_moves(board, reserves, player)
-
-        # Initialize best move and score
-        best_move = moves[0]
-        best_score = -inf
-
-        alpha = -inf
-        beta = inf
-
-        # Keep track of which move gives us the highest minimax score
-        for move in moves:
-            # Copy board and reserves
-            next_board, next_reserves = copy_state(board, reserves)
-            # Simulate our move
-            execute_move(next_board, next_reserves, player, move)
-
-            # Call minimax to explore opponent's possible responses
-            score = self.minimax(
-                next_board,
-                next_reserves,
-                self.depth - 1,
-                False,
-                alpha,
-                beta,
-                player,
-                opponent,
-                player,
-                current_ply + 1
+            return -self._search(
+                3 - side, depth - 1,
+                -beta, -alpha, ply + 1
             )
 
-            if score > best_score:
-                best_score = score
-                best_move = move
+        moves.sort(
+            key=lambda m: self._rank(m, side, preferred),
+            reverse=True,
+        )
 
-            alpha = max(alpha, best_score)
+        best = -INF
+        best_move = None
 
-        return best_move
+        for move in moves:
+            self._apply(move, side)
+
+            try:
+                w = self._winner(side)
+
+                if w:
+                    value = (
+                        MATE - ply - 1
+                        if w == side
+                        else -MATE + ply + 1
+                    )
+                else:
+                    value = -self._search(
+                        3 - side,
+                        depth - 1,
+                        -beta,
+                        -alpha,
+                        ply + 1,
+                        )
+            finally:
+                self._undo(move, side)
+
+            if value > best:
+                best, best_move = value, move
+
+            if value > alpha:
+                alpha = value
+
+            if alpha >= beta:
+                self.history[(side, move)] = min(
+                    3000,
+                    self.history.get((side, move), 0)
+                    + depth * depth,
+                    )
+                break
+
+        flag = (
+            UPPER if best <= orig_alpha
+            else LOWER if best >= orig_beta
+            else EXACT
+        )
+
+        if len(self.tt) < 80000:
+            self.tt[key] = (depth, best, flag, best_move)
+
+        return best
+
+    def step(self, board, reserves, player, opponent):
+        start = time.perf_counter()
+        self.deadline = start + max(
+            0.05,
+            min(1.72, constants.STEP_TIME_LIMIT - 0.28),
+        )
+
+        self._init_position(board, reserves)
+
+        self.large_bits = [0, 0, 0]
+        for i in range(16):
+            if (
+                    self.sizes[i] == 2
+                    and self.owners[i] in (1, 2)
+            ):
+                self.large_bits[self.owners[i]] |= 1 << i
+
+        self.nodes = 0
+
+        ply = 2 * self.turn_count + (player - 1)
+        self.turn_count += 1
+
+        moves = self._moves(player)
+        if not moves:
+            return None
+
+        best = moves[0]
+
+        # Check for an immediate winning move.
+        for move in moves:
+            self._apply(move, player)
+
+            try:
+                w = self._winner(player)
+            finally:
+                self._undo(move, player)
+
+            if w == player:
+                return self._to_move(move)
+
+        if len(self.tt) >= 80000:
+            self.tt.clear()
+
+        # Order promising moves before starting iterative deepening.
+        moves.sort(
+            key=lambda m: self._rank(m, player),
+            reverse=True,
+        )
+        best = moves[0]
+
+        for depth in range(1, 30):
+            if time.perf_counter() >= self.deadline:
+                break
+
+            alpha = -INF
+            iteration_best = None
+            iteration_score = -INF
+
+            try:
+                moves.sort(
+                    key=lambda m: (
+                        m == best,
+                        self._rank(m, player),
+                    ),
+                    reverse=True,
+                )
+
+                for move in moves:
+                    self._check_clock()
+                    self._apply(move, player)
+
+                    try:
+                        w = self._winner(player)
+
+                        if w:
+                            score = (
+                                MATE - ply - 1
+                                if w == player
+                                else -MATE + ply + 1
+                            )
+                        else:
+                            score = -self._search(
+                                opponent,
+                                depth - 1,
+                                -INF,
+                                -alpha,
+                                ply + 1,
+                                )
+                    finally:
+                        self._undo(move, player)
+
+                    if score > iteration_score:
+                        iteration_score = score
+                        iteration_best = move
+
+                    alpha = max(alpha, score)
+
+                # Only use a fully completed iteration.
+                if iteration_best is not None:
+                    best = iteration_best
+
+                if iteration_score >= MATE - constants.MAX_PLIES:
+                    break
+
+            except _Timeout:
+                break
+
+        return self._to_move(best)
+
+    @staticmethod
+    def _to_move(move):
+        src, dst, size = move
+
+        return Move(
+            None if src < 0 else divmod(src, 4),
+            divmod(dst, 4),
+            size,
+        )
