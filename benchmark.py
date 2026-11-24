@@ -25,6 +25,7 @@ from simulator import Simulator, get_args
 
 # Ranked pool of competitive benchmark agents in descending order of strength:
 DEFAULT_RANKED_AGENTS = [
+    "student_agent_julia5",
     "student_agent_bora3",
     "student_agent_julia2",
     "student_agent_julia3",
