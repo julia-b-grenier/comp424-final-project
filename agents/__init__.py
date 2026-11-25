@@ -5,5 +5,5 @@
 from . import random_agent, greedy_agent, human_agent, student_agent
 from . import student_agent_mcts
 from . import student_agent_eugenia 
-from . import student_agent_bora, student_agent_bora2
-from . import student_agent_julia, student_agent_julia2, student_agent_julia3, student_agent_julia4
+from . import student_agent_bora, student_agent_bora2, student_agent_bora3
+from . import student_agent_julia, student_agent_julia2, student_agent_julia3, student_agent_julia4, student_agent_julia5
