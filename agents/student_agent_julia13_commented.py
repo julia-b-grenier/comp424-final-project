@@ -8,6 +8,14 @@ Note on terminology: Throughout this file, **"mate"** (e.g., ``MATE_SCORE`` or
 forced win** (positive score) or **proven forced loss** (negative score) within
 the search horizon.
 
+Note on terminology: **Quiescence** literally means "being quiet or settled."
+In game search, a position is "quiet" when no immediate back-and-forth
+gobbling captures are happening. Stopping to score a board with ``evaluate()``
+right in the middle of a gobbling exchange can be misleading—like judging who
+is winning a chess trade after only one side has captured. **Quiescence search**
+keeps exploring only opponent-gobbling moves (up to 2 extra plies) until the
+board settles into a quiet position before scoring it.
+
 1. General Decision-Making Strategy
 -----------------------------------
 The agent acts as a rational adversarial searcher: it assumes both players
@@ -132,17 +140,13 @@ At quiet leaves, ``evaluate`` computes an **antisymmetric** integer score
    tuple from the last completed iteration into a ``helpers.Move`` and returns it.
 """
 
-# ``from __future__ import annotations`` defers annotation evaluation (PEP 563),
-# keeping module import fast and matching project convention.
-from __future__ import annotations
-
 # ``inf`` provides positive infinity (and ``-inf`` negative infinity) for
 # initializing unbounded alpha-beta windows ``(-inf, inf)`` at the search root
 # and worst-case initial scores ``best_val = -inf`` inside ``search()``.
 from math import inf
 
-# ``perf_counter`` provides a high-resolution monotonic wall-clock timer in
-# seconds, used to abort search cleanly before hitting the 2.0-second turn limit.
+# ``perf_counter`` provides a timer and is used to abort 
+# search cleanly before hitting the 2.0-second turn limit.
 from time import perf_counter
 
 # ``constants`` stores board geometry (``BOARD_SIZE``), cell markers
@@ -151,36 +155,38 @@ from time import perf_counter
 # allows ``step()`` to read the live rule flags set by ``configure_rules()``.
 import constants
 
-# ``Agent`` is the base class defining the simulator contract (``self.name``,
-# ``self.autoplay``, and ``step(board, reserves, player, opponent)``).
+# ``Agent`` is the base class
 from agents.agent import Agent
 
 # ``LINES`` maps win length (3 or 4) to tuples of winning cell coordinates, and
 # ``Move`` is the immutable dataclass returned by ``step()``.
 from helpers import LINES, Move
 
-# ``register_agent`` registers this class in ``store.AGENT_REGISTRY`` under
-# ``"student_agent_julia13"`` so the simulator can look it up by name.
+# ``register_agent`` registers this class in ``store.AGENT_REGISTRY``.
 from store import register_agent
 
 # ``MATE_SCORE`` is the base score assigned to forced wins (+MATE_SCORE) and
-# forced losses (-MATE_SCORE). It dwarfs any heuristic ``evaluate()`` score.
+# forced losses (-MATE_SCORE). It dominates any heuristic ``evaluate()`` score.
 # Subtracting ``ply`` ensures faster forced wins rank higher than slower wins,
 # and slower forced losses rank higher (less negative) than immediate ones.
-MATE_SCORE = 10_000_000     # Base win/loss score; subtract ply so faster mates rank higher
+MATE_SCORE = 10_000_000
 
 # ``TABLE_LIMIT`` (3 * 2^17 = 393,216) is a **soft cap** checked between turns
 # in ``step()`` rather than inside ``search()``. When ``len(self.table)``
 # exceeds this threshold after a turn, shallow entries (depth 0, then depth 1)
 # are pruned to keep memory well below the 500 MB per-agent limit while
 # preserving valuable deep interior nodes.
-TABLE_LIMIT = 393_216       # Soft cap for between-turn shallow TT pruning (~3 * 2^17)
+TABLE_LIMIT = 393_216
 
 # ``EVAL_CACHE_LIMIT`` (3 * 2^16 = 196,608) is the capacity of a single
 # generation in the 2-generation rotating evaluation cache. Because at most two
 # generations (``eval_cache`` and ``prev_eval_cache``) exist concurrently, total
 # live cached evaluations are bounded at <= 2 * 196,608 = 393,216 entries.
-EVAL_CACHE_LIMIT = 196_608  # Rotation cap per eval cache generation (<= 2x live entries)
+# Two caches are used to avoid being blocked when the cache is fulled. Indeed,
+# when eval_cache reaches EVAL_CACHE_LIMIT, the old prev_eval_cache is discaraded
+# and the full eval_cache shifts into prev_eval_cache and a fresh empty {} becomes
+# the new eval_cache
+EVAL_CACHE_LIMIT = 196_608
 
 # Transposition Table (TT) bound flags:
 # - EXACT (0): Node's minimax value fell strictly inside (alpha, beta), so the
@@ -189,19 +195,19 @@ EVAL_CACHE_LIMIT = 196_608  # Rotation cap per eval cache generation (<= 2x live
 #   is at least ``entry_value``.
 # - UPPER (2): No move improved alpha (fail-low, score <= initial_alpha); the
 #   true value is at most ``entry_value``.
-EXACT, LOWER, UPPER = 0, 1, 2  # TT bounds: exact, fail-high lower (>= beta), fail-low upper (<= alpha)
+EXACT, LOWER, UPPER = 0, 1, 2
 
 # ``TIME_BUDGET`` sets the internal search duration cap (1.78s), leaving a
 # ~220 ms safety buffer below ``constants.STEP_TIME_LIMIT`` (2.0s) so the agent
 # never incurs a soft-timeout strike due to timer granularity or unwinding.
-TIME_BUDGET = 1.78          # Target search cap (s), leaving ~220ms buffer below 2.0s limit
+TIME_BUDGET = 1.78
 
-# ``HB_WEIGHTS_4[held_count][blocker_count]`` scores a 4-cell winning line
-# under ``WIN_LENGTH == 4``. Each opponent blocker reduces the line's value by
-# roughly a factor of 2.6 (~0.385), reflecting the tempo and larger gobblers
-# needed to reclaim blocked squares. Row 0 (0 held), row 4 (already won), and
-# impossible counts (``held + blockers > 4``) are zero.
-# Heuristic line score table [held_count][blocker_count] for WIN_LENGTH=4 (~2.6x decay per blocker)
+# HB_WEIGHTS_4 is a 5×5 lookup table that scores how valuable a single 
+# 4-square line (row, column, or diagonal) is to us, based on two numbers:
+# - Row (held_count, 0..4): how many of the 4 squares we control on top.
+# - Column (blocker_count, 0..4): how many of the 4 squares the opponent 
+#       controls on top ("blockers").
+# - (Any remaining squares on that line are empty.)
 HB_WEIGHTS_4 = (
     (0, 0, 0, 0, 0),
     (500, 192, 74, 28, 0),
@@ -210,13 +216,12 @@ HB_WEIGHTS_4 = (
     (0, 0, 0, 0, 0),
 )
 
-# Fallback line scoring tables when ``WIN_LENGTH == 3``:
+# Fallback line scoring tables when ``WIN_LENGTH == 3``(There is an obstacle):
 # - ``LINE_WEIGHTS_3[held_count]`` gives base value for holding 1 or 2 squares.
 # - ``BLOCKER_FACTOR_3[blocker_count]`` stores fixed-point decay multipliers
-#   scaled by 1000 (~0.385^b) for fast integer division ``// 1000``.
+#   scaled by 1000 for fast integer division ``// 1000``.
 #   (Indices 3 and 4 are unused because a 3-cell line with >= 1 held piece can
-#   have at most 2 opponent blockers.)
-# Fallback line weights & blocker attenuation (*1000 integer scale) if WIN_LENGTH=3
+#   have at most 2 opponent blockers.)W
 LINE_WEIGHTS_3 = (0, 600, 4200, 0)
 BLOCKER_FACTOR_3 = (1000, 385, 148, 57, 22)
 
@@ -232,17 +237,22 @@ class SearchTimeout(Exception):
 
     pass
 
-
-# Register under ``"student_agent_julia13"``. (Preserved verbatim for AST
-# equivalence; do not import both this commented file and the original file
-# into the same Python process, or ``register_agent`` will raise AssertionError.)
 @register_agent("student_agent_julia13")
 class StudentAgent(Agent):
-    """High-speed PVS bitboard engine with 2-gen eval cache, bounded TT, and fork-safe LMR.
+    """
+    Game-playing agent using an optimized alpha-beta search (PVS) over a bit-encoded board.
+    Combines Principal Variation Search (PVS), a 2-generation evaluation cache,
+    a bounded transposition table, and fork-safe Late Move Reductions (LMR).
 
-    Maintains precomputed board geometry, 6-bit stack lookup tables, 16-bit
-    win/threat tables, persistent search caches, and the recursive search and
-    evaluation engine.
+    Maintains:
+    - Precomputed board geometry (self.cells, self.bits, self.full,
+      self.centrality, self.lines)
+    - 6-bit cell-stack lookup table (self.top)
+    - 16-bit win and 1-away threat tables (self.wins, self.near)
+    - Persistent search tables (self.table, self.eval_cache,
+      self.prev_eval_cache, self.history, self.killer_moves)
+    - Recursive search, quiescence, and evaluation methods (search,
+      quiescence, evaluate)
     """
 
     def __init__(self):
@@ -252,14 +262,11 @@ class StudentAgent(Agent):
         4x4 cell mappings, centrality scores, winning-line bitmasks, the 64-entry
         ``self.top`` stack decoder, and 65,536-entry ``wins`` and ``near`` tables
         for both 3-in-a-row and 4-in-a-row rule variants.
-
-        Side effects:
-            Initializes all instance attributes on ``self``.
         """
         # Initialize ``Agent`` defaults (e.g., ``self.autoplay = True``).
         super().__init__()
         # Agent display name used in simulator summaries and logs.
-        self.name = "StudentAgentJulia13"
+        self.name = "StudentAgent"
         # Number of moves this agent has played so far in the current game.
         self.turn_count = 0
         # Deepest iterative-deepening iteration completed on the latest turn.
@@ -269,39 +276,55 @@ class StudentAgent(Agent):
         # Maps ``(code, stock, other_stock, player)`` ->
         # ``(depth, value, bound, best_move)``. Persists across turns and is
         # pruned between turns in ``step()`` when exceeding ``TABLE_LIMIT``.
-        self.table = {}               # Transposition table: (code, stock, other_stock, player) -> entry
+        self.table = {}
 
         # **2-Generation Rotating Evaluation Cache:**
-        # ``eval_cache`` stores newly evaluated positions (normalized to P1's
-        # perspective). When ``eval_cache`` hits ``EVAL_CACHE_LIMIT``, it is
+        # ``eval_cache`` stores newly evaluated positions. The cache always
+        # stores the key and the score as if Player 1 were looking at the board.
+        # This works between score(P2)=-score(P1). This saves memory and let
+        # the players share cached evaluations.
+        # When ``eval_cache`` hits ``EVAL_CACHE_LIMIT``, it is
         # demoted to ``prev_eval_cache`` and a fresh ``eval_cache`` is created.
         # Hits in ``prev_eval_cache`` are promoted back into ``eval_cache``.
-        self.eval_cache = {}          # Active antisymmetric eval cache normalized to P1's perspective
-        self.prev_eval_cache = {}     # Previous eval generation retained across rotation
+        self.eval_cache = {}
+        self.prev_eval_cache = {}
 
         # **History Heuristic Tables:**
-        # Per-player dictionaries mapping ``(src, dest, size)`` to cumulative
-        # ``depth^2`` beta-cutoff scores (decayed via ``>> 1`` each turn).
-        self.history = {1: {}, 2: {}} # Cutoff history heuristic per player: move -> score
+        # One dictionary per player (1 and 2) that tracks how effective each
+        # move ``(src, dest, size)`` has been at causing beta cutoffs (with
+        # deeper cutoffs earning a bigger bonus). Moves with higher scores are
+        # tried earlier in future searches, and old scores are halved each turn
+        # so outdated preferences fade out.
+        self.history = {1: {}, 2: {}}
 
-        # **Killer Move Heuristic Table:**
-        # Maps search ``ply`` -> ``(k0, k1)`` holding the two most recent moves
-        # that triggered a beta cutoff at that ply; cleared every turn.
-        self.killer_moves = {}        # Dual killer slots per ply: ply -> (k0, k1)
+        # **Killer Move Table:**
+        # Remembers up to 2 moves ``(k0, k1)`` per search depth (``ply``) that
+        # recently caused a beta cutoff in another branch. If a move worked well
+        # at that same depth elsewhere, trying it early in sibling positions
+        # often triggers quick cutoffs too. Cleared every turn since depth
+        # numbers shift on the next move.
+        self.killer_moves = {}
 
-        # Visited node counter used for periodic wall-clock deadline checks.
+        # Visited node counter used for periodic timer deadline checks.
         self.nodes = 0
 
-        # Row-major list of 16 board coordinates ``(0, 0) .. (3, 3)`` mapping
-        # linear square index ``i = 4*r + c`` back to ``(r, c)``.
-        # Precompute 4x4 square coordinates, 1-hot bitmasks, and Manhattan centrality
+        # Precompute board geometry and lookup tables for O(1) operations during search.
+
+        # Maps a 1D square index (0..15) back to its (row, col) coordinate,
+        # used when converting internal move indices into a ``Move`` in ``step()``.
         self.cells = tuple(
-            (r, c) for r in range(constants.BOARD_SIZE)
+            # iterates over the generator, consumes all 16 (r, c) pairs it yields
+            # packs them into a 16-element tuple: ((0, 0), (0, 1), ..., (3, 3))
+            (r, c)
+            for r in range(constants.BOARD_SIZE)
             for c in range(constants.BOARD_SIZE)
         )
-        # 1-hot bitmasks ``1 << i`` for fast O(1) square testing/toggling.
+        # Precomputed 1-hot bitmasks (1 << i) so hot search loops can test,
+        # set, or clear square ``i`` without recomputing bit shifts.
+        # 1 << i, shifts the bit 1 by i (e.g., 1 << 2 = 0b100 = 4).
         self.bits = tuple(1 << i for i in range(16))
-        # Bitmask ``0xFFFF`` (65,535) with all 16 board bits set.
+        # 16-bit mask with all 16 squares set (0xFFFF), used with XOR to compute
+        # complements (e.g., ``self.full ^ self.obstacle`` for playable squares).
         self.full = (1 << 16) - 1
 
         # Manhattan distance to the nearest board edge:
@@ -315,14 +338,19 @@ class StudentAgent(Agent):
         # Temporary coordinate-to-index map used to build bitmask lines.
         indexes = {cell: i for i, cell in enumerate(self.cells)}
         # Map win length (3 or 4) -> tuple of 16-bit winning-line masks.
-        self.lines = {
-            length: tuple(sum(self.bits[indexes[cell]] for cell in line) for line in lines)
-            for length, lines in LINES.items()
-        }
+        # Example: {4: (0b1111, ...)} where 0b1111 (15) is the top row(the 4 cells of row 0).
+        self.lines = {}
+        for length, lines in LINES.items():
+            line_masks = []
+            for line in lines:
+                mask = 0
+                for cell in line:
+                    mask += self.bits[indexes[cell]]
+                line_masks.append(mask)
+            self.lines[length] = tuple(line_masks)
 
         # Precompute a 64-entry lookup table decoding every possible 6-bit cell
         # stack ``low | (mid << 2) | (high << 4)`` into ``(owner, size, below)``.
-        # Decode every 6-bit cell stack (low | mid<<2 | high<<4) -> (top_owner, top_size, below_stack)
         top_table = []
         # Iterate over all 64 (2^6) possible combinations of (S, M, L) 2-bit slots.
         for stack in range(64):
@@ -343,8 +371,8 @@ class StudentAgent(Agent):
         self.top = tuple(top_table)
 
         # Precompute O(1) win and 1-away threat lookup tables over all 2^16
-        # (65,536) possible 16-bit occupancy bitmasks for win lengths 3 and 4.
-        # Precompute O(1) win & 1-away threat tables over all 2^16 occupancy masks
+        # (65,536) possible 16-bit occupancy bitmasks for win lengths 3 and 4
+        # (3-in-a-row and 4-in-a-row).
         self.wins = {}
         self.near = {}
 
@@ -368,6 +396,11 @@ class StudentAgent(Agent):
                 # ``line | rest`` and ``(line ^ gap) | rest`` covers all possible
                 # board occupancies in O(1) at search time.
                 while True:
+                    # The board mask = line | rest = line OR rest = the
+                    # cells in the line that the player owns plus the extra
+                    # cells outside the line.
+                    # This marks the board mask as a winning board 
+                    # configuration in the wins lookup table.
                     wins[line | rest] = 1
                     gaps = line
                     # Split ``line`` into each single missing square ``gap``.
@@ -396,7 +429,9 @@ class StudentAgent(Agent):
 
         Parameters:
             board (np.ndarray): Shape (4, 4, 3) int8 array (0=empty, 1=P1, 2=P2,
-                3=obstacle).
+                3=obstacle). The 3 comes from tracking the stacking of the pieces: 
+                board[r,c,0] = small slot, board[r,c,1] = medium slot,
+                board[r,c,2] = large slot.
             reserves (np.ndarray): Shape (3, 3) int8 array of remaining reserve
                 piece counts per player and size.
             player (int): Root player ID (1 or 2).
