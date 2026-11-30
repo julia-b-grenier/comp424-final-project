@@ -80,6 +80,7 @@ The search engine consists of three cooperating layers:
     (a fork) are never mistakenly searched at reduced depth when it's actually 
     tactically important.
   - *Dual Killer Moves* and *History Heuristic* to improve move ordering.
+  
 - **Quiescence Search (``quiescence``):** At ``depth == 0``, resolves volatile
   opponent-gobbling captures up to ``q_depth=2`` extra plies so temporary
   gobbles are settled before static evaluation.
@@ -522,7 +523,13 @@ class StudentAgent(Agent):
             if gap & obstacle:
                 continue
 
+            # Convert the 1-hot bitmask ``gap`` (1 << dest) into its 0..15 square
+            # index (e.g., 0b1000 has bit_length() == 4, so 4 - 1 == 3).
             dest = gap.bit_length() - 1
+            # Extract the 6-bit piece stack for square ``dest`` from the 96-bit
+            # board integer ``code``: shift right by ``6 * dest`` bits to align
+            # square ``dest`` at bit 0, then mask with 63 (0b111111) to keep
+            # only its 6 bits (2 bits each for Small, Medium, and Large).
             stack = (code >> (6 * dest)) & 63
             # Minimum size needed to occupy ``dest`` (must exceed top piece,
             # or 0 if empty). If Large (2) is on ``dest``, ``lowest == 3`` and
@@ -534,14 +541,23 @@ class StudentAgent(Agent):
                 # Reserve drop never uncovers any board square, so it cannot
                 # accidentally reveal an opponent winning line.
                 if (stock >> (2 * size)) & 3:
+                    # Use a piece from the player's reserve
+                    # of the size ``size``.
                     return -1, dest, size
 
                 # Otherwise check board moves when ``ALLOW_MOVES`` is enabled.
                 if allow_moves:
+                    # Bitmask of all squares where ``player`` currently has a
+                    # visible top piece of ``size`` eligible to be lifted.
                     sources = mine & sizes[size]
+                    # Iterate through each set bit in ``sources`` until 0.
                     while sources:
+                        # Isolate the lowest set bit (1-hot mask of the next
+                        # candidate source square) and clear it via XOR.
                         bit = sources & -sources
                         sources ^= bit
+                        # Convert the 1-hot mask ``bit`` (1 << src) to its 0..15
+                        # source square index.
                         src = bit.bit_length() - 1
 
                         # Extract slots strictly below ``size`` at ``src``.
@@ -572,8 +588,11 @@ class StudentAgent(Agent):
         """Return an antisymmetric heuristic score from ``player``'s perspective.
 
         Evaluates material (reserves + board-top premiums), unblockable line
-        potential, Large anchors, 1-away winning threats, multi-threat forks,
-        and pinning traps. Uses a **2-generation rotating cache** normalized to
+        potential, Large anchors(Large pieces on a winning line), 1-away winning
+        threats, multi-threat forks, and pinning traps(opponent's piece cannot
+        be move away without them loosing).
+
+        Uses a **2-generation rotating cache** normalized to
         Player 1's perspective so midgame/endgame positions continue caching
         smoothly even after ``EVAL_CACHE_LIMIT`` entries are reached.
 
@@ -597,13 +616,14 @@ class StudentAgent(Agent):
         # Normalize cache key to Player 1's viewpoint: ``(code, p1_stock, p2_stock)``.
         cache_key = (code, stock, other_stock) if player == 1 else (code, other_stock, stock)
 
-        # Probe current hot generation first.
+        # Check the newer, active cache dictionary
         cached = self.eval_cache.get(cache_key)
         if cached is not None:
             return cached if player == 1 else -cached
 
-        # On miss, probe previous generation and promote any hit into the active
-        # generation so frequently visited positions survive the next rotation.
+        # If not found in the current cache, check the previous cache and copy
+        # any match into the current cache so frequently visited positions 
+        # survive the next rotation.
         cached = self.prev_eval_cache.get(cache_key)
         if cached is not None:
             if len(self.eval_cache) < EVAL_CACHE_LIMIT:
@@ -648,9 +668,9 @@ class StudentAgent(Agent):
 
             # Evaluate each unobstructed winning line on the board.
             for line in active_lines:
-                held = owned & line
+                held = owned & line # If we have at least one piece on the line
                 if not held:
-                    continue
+                    continue # Nothing to score if we have no pieces
                 gaps = line ^ held
                 blockers = opposing & gaps
 
@@ -670,20 +690,30 @@ class StudentAgent(Agent):
                 if med_blockers + small_blockers > avail_large + avail_med:
                     continue
 
-                # Add line-progress score + bonus for un-gobbleable Large anchors.
+                # Score this line according to the active game rule (``win_len``
+                # is 4 for 4-in-a-row mode, or 3 for 3-in-a-row mode).
                 if win_len == 4:
+                    # Look up 4-cell line value by (pieces held, opponent blockers),
+                    # then add +350 for each un-gobbleable Large anchor on the line.
                     score += HB_WEIGHTS_4[held.bit_count()][blockers.bit_count()]
                     score += 350 * (held & s2).bit_count()
                 else:
+                    # 3-in-a-row mode: add base 3-cell line weight + 450 per Large
+                    # anchor, then scale down by the blocker attenuation factor
+                    # (fixed-point *1000, converted back via // 1000).
                     val = LINE_WEIGHTS_3[held.bit_count()] + 450 * (held & s2).bit_count()
                     score += (val * BLOCKER_FACTOR_3[blockers.bit_count()]) // 1000
 
                 # Single-gap check: ``gaps & (gaps - 1) == 0 and gaps`` holds iff
                 # ``gaps`` has exact popcount 1 (1 move away from winning ``line``).
                 if not (gaps & (gaps - 1)) and gaps:
+                    # ``dest``: 0..15 square index of the single missing gap.
                     dest = gaps.bit_length() - 1
+                    # ``ds`` ("destination stack"): 6-bit packed stack at ``dest`` (0 if empty).
                     ds = (code >> (6 * dest)) & 63
+                    # ``dh`` ("destination height"): top piece size at ``dest`` (0=S, 1=M, 2=L), or -1 if empty.
                     dh = top[ds][1] if ds else -1
+                    # ``lr`` ("largest reserve"): largest piece size in ``side``'s reserve (2, 1, or 0), or -1 if none.
                     lr = 2 if res_large else (1 if res_med else (0 if res_small else -1))
 
                     # Check whether a reserve piece or an off-line board piece is
@@ -704,6 +734,7 @@ class StudentAgent(Agent):
                     if blockers and allow_moves:
                         below = ds & ((1 << (2 * dh)) - 1)
                         if top[below][0] == side:
+                            # Award a bous if it is a pinning trap.
                             score += 2400
 
             # Award threat bonus: >= 2 distinct threat cells (fork) vs 1 threat.
@@ -729,10 +760,17 @@ class StudentAgent(Agent):
     # Move Generation
     # ------------------------------------------------------------------
     def generate_captures(self, mine, theirs, sizes, stock):
-        """Generate MVV-LVA-ordered opponent-gobbling captures for quiescence search.
+        """Generate opponent-gobbling captures for quiescence search, sorted best-first.
+
+        Moves are ordered using the MVV-LVA heuristic (Most Valuable Victim -
+        Least Valuable Attacker): prioritize gobbling larger opponent pieces
+        (Medium before Small) using the smallest attacker needed (save Large
+        pieces when a Medium can make the capture), while also preferring
+        reserve placements and central squares.
 
         Only captures targeting opponent top pieces (Medium or Small) are
-        generated; quiet moves and self-covers are omitted to bound quiescence.
+        generated; quiet moves and self-covers are omitted to keep quiescence
+        search fast and bounded.
 
         Parameters:
             mine (int): 16-bit mask of squares topped by current player.
@@ -755,20 +793,38 @@ class StudentAgent(Agent):
 
         # Only Large (2) and Medium (1) pieces can gobble another piece.
         for size in (2, 1):
+            # Bitmask of all opponent squares that a piece of ``size`` can cover.
             targets = targets_by_size[size]
             if not targets:
                 continue
+
+            # All friendly top pieces of ``size`` on the board (if board moves
+            # are allowed), and our remaining reserve count (0..3) of ``size``.
             sources = mine & sizes[size] if allow_moves else 0
             place = (stock >> (2 * size)) & 3
             rem_targets = targets
+
+            # Iterate over every valid opponent target square bit.
             while rem_targets:
+                # Extract lowest set bit -> 0..15 destination index.
                 gap = rem_targets & -rem_targets
                 rem_targets ^= gap
                 dest = gap.bit_length() - 1
+                # 1 if capturing an opponent Medium, 0 if capturing a Small.
                 victim_size = 1 if (gap & opp_s1) else 0
-                # MVV-LVA score: larger victim >> reserve (+64) >> centrality >> smaller attacker.
+
+                # Build MVV-LVA priority integer (higher = searched earlier):
+                #   (victim_size << 8)    -> +256 for Medium victim, 0 for Small
+                #   + 64 (reserve only)   -> prefer dropping from reserve over moving
+                #   + (centrality << 2)   -> +0 (corner), +4 (edge), or +8 (center)
+                #   + (2 - size)          -> +1 for Medium attacker, +0 for Large
+                #                            (saves Large pieces when Medium suffices)
                 if place:
+                    # Emit reserve capture (src = -1).
                     moves.append(((victim_size << 8) + 64 + (centrality[dest] << 2) + (2 - size), -1, dest, size))
+
+                # Emit one board-move capture for each friendly piece of ``size``.
+                # (``mine`` and ``theirs`` never overlap, so ``src != dest``.)
                 remaining = sources
                 while remaining:
                     bit = remaining & -remaining
@@ -780,7 +836,7 @@ class StudentAgent(Agent):
         return moves
 
     def generate_ordered(self, mine, theirs, sizes, stock, threat, k0, k1, history_map, exclude=None):
-        """Generate and heuristically order all remaining pseudo-legal moves.
+        """Generate and heuristically order all remaining legal moves.
 
         Strong move ordering enables alpha-beta pruning and PVS to find cutoffs
         rapidly on the earliest moves instead of exploring full subtrees.
@@ -848,6 +904,9 @@ class StudentAgent(Agent):
                             sc += 500_000
                         scored.append((sc, m))
 
+                # Generate and score all board moves from our visible pieces of
+                # ``size`` (``sources``) to ``dest``. Skips ``exclude`` (already
+                # tested in Stage 1) and adds history + killer bonuses for sorting.
                 remaining = sources
                 while remaining:
                     bit = remaining & -remaining
@@ -868,10 +927,14 @@ class StudentAgent(Agent):
         return [m for _, m in scored]
 
     def generate_raw(self, mine, sizes, stock):
-        """Return an unordered list of all pseudo-legal ``(src, dest, size)`` moves.
+        """Return an unordered list of all legal ``(src, dest, size)`` moves.
 
-        Used at the root in ``step()`` (no-move detection and fallback move) and
-        in ``search()`` under ``ALLOW_MOVES=False`` to test stalemate vs pass.
+        Only used in two places where move sorting is not needed:
+        1. At the start of ``step()`` to check if we have any legal moves left
+           and to grab ``moves[0]`` as a safe backup move if depth 1 times out.
+        2. Inside ``search()`` when ``ALLOW_MOVES=False`` and the current
+           player has no placements: checks if the opponent also has no moves
+           (a draw) or still has moves (so the current player just passes).
 
         Parameters:
             mine (int): 16-bit mask of squares topped by the player.
@@ -912,8 +975,20 @@ class StudentAgent(Agent):
 
         Extends tactical capture chains up to ``q_depth=2`` plies beyond the
         main search horizon so unstable tactical positions are not mis-scored by
-        static evaluation (the *horizon effect*). Uses the Negamax convention
-        and a "stand-pat" baseline assuming the player has a quiet alternative.
+        static evaluation (the *horizon effect*).
+
+        - **Negamax convention:** Instead of separate ``min`` and ``max``
+          functions like classic Minimax, Negamax uses a single function that
+          always maximizes from the *current* player's perspective. Because the
+          game is zero-sum (``score_A == -score_B``), each recursive call swaps
+          players, flips and negates the bounds ``(-beta, -alpha)``, and negates
+          the child's returned score.
+        - **"Stand-pat" baseline:** Because quiescence only generates captures
+          (gobbles), we assume the player is not forced to make a bad capture
+          and has at least one quiet move that preserves roughly the current
+          static evaluation (``stand_pat = evaluate(...)``). This sets a floor
+          (raising ``alpha`` or cutting off immediately if ``stand_pat >= beta``)
+          so only captures that *improve* on standing pat are accepted.
 
         Parameters:
             code (int): 96-bit packed board state.
@@ -983,7 +1058,12 @@ class StudentAgent(Agent):
             else:
                 cs2 |= dest_bit
 
-            # Update packed stack and ownership masks for destination.
+            # Place our piece of ``size`` onto ``dest`` on the child bitboards:
+            # - ``child_code``: write ``player`` into ``dest``'s ``size`` slot
+            #   (bitwise OR works because that 2-bit slot is guaranteed to be 00).
+            # - ``child_mine`` / ``child_theirs``: transfer top-piece control
+            #   of ``dest`` from the opponent to ``player``.
+            # - ``remaining``: copy ``stock`` (decremented below if from reserve).
             child_code = code | (player << (6 * dest + 2 * size))
             child_mine = mine | dest_bit
             child_theirs = theirs & not_dest
