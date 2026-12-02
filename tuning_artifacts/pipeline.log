@@ -1,0 +1,183 @@
+[00h:00m:00s] === STARTING PRODUCTION 18.5h TRAINING PIPELINE (workers=12) ===
+[00h:00m:00s] STAGE 1: Generating up to 12000 diverse self-play games across 48 configs...
+[00h:07m:47s]   Self-play: 240/12000 games | W/D/L=9/222/9 | pos=22647 | early_uniq=339
+[00h:13m:59s]   Self-play: 480/12000 games | W/D/L=19/442/19 | pos=45209 | early_uniq=496
+[00h:19m:29s]   Self-play: 720/12000 games | W/D/L=28/671/21 | pos=68249 | early_uniq=587
+[00h:25m:00s]   Self-play: 960/12000 games | W/D/L=44/888/28 | pos=90599 | early_uniq=638
+[00h:31m:09s]   Self-play: 1200/12000 games | W/D/L=54/1107/39 | pos=113054 | early_uniq=677
+[00h:36m:37s]   Self-play: 1440/12000 games | W/D/L=66/1325/49 | pos=135601 | early_uniq=720
+[00h:41m:37s]   Self-play: 1680/12000 games | W/D/L=76/1549/55 | pos=158406 | early_uniq=761
+[00h:46m:38s]   Self-play: 1920/12000 games | W/D/L=84/1772/64 | pos=181121 | early_uniq=796
+[00h:51m:11s]   Self-play: 2160/12000 games | W/D/L=93/1993/74 | pos=203737 | early_uniq=827
+[00h:57m:07s]   Self-play: 2400/12000 games | W/D/L=99/2221/80 | pos=226669 | early_uniq=861
+[01h:01m:30s]   Self-play: 2640/12000 games | W/D/L=114/2435/91 | pos=248842 | early_uniq=887
+[01h:08m:00s]   Self-play: 2880/12000 games | W/D/L=127/2651/102 | pos=271082 | early_uniq=903
+[01h:13m:37s]   Self-play: 3120/12000 games | W/D/L=136/2868/116 | pos=293481 | early_uniq=922
+[01h:17m:15s]   Self-play: 3360/12000 games | W/D/L=146/3088/126 | pos=315997 | early_uniq=937
+[01h:23m:41s]   Self-play: 3600/12000 games | W/D/L=157/3309/134 | pos=338680 | early_uniq=956
+[01h:29m:22s]   Self-play: 3840/12000 games | W/D/L=168/3531/141 | pos=361405 | early_uniq=969
+[01h:33m:50s]   Self-play: 4080/12000 games | W/D/L=177/3752/151 | pos=383989 | early_uniq=988
+[01h:38m:42s]   Self-play: 4320/12000 games | W/D/L=193/3965/162 | pos=406247 | early_uniq=1008
+[01h:44m:32s]   Self-play: 4560/12000 games | W/D/L=210/4179/171 | pos=428486 | early_uniq=1021
+[01h:49m:02s]   Self-play: 4800/12000 games | W/D/L=217/4403/180 | pos=451313 | early_uniq=1037
+[01h:53m:42s]   Self-play: 5040/12000 games | W/D/L=225/4623/192 | pos=473867 | early_uniq=1051
+[01h:58m:50s]   Self-play: 5280/12000 games | W/D/L=232/4846/202 | pos=496490 | early_uniq=1066
+[02h:12m:04s] STAGE 1 DONE: W/D/L=235/4883/202, raw_pos=500240, early_uniq=1072
+[02h:12m:04s] STAGE 2: Stratified 80000 positions across orbits {1: 31766, 0: 24114, 2: 24120} -> labeling at Depth 6...
+[02h:28m:26s]   Oracle batches: 133/1334 | labeled=7908
+[02h:43m:22s]   Oracle batches: 266/1334 | labeled=15823
+[02h:58m:22s]   Oracle batches: 399/1334 | labeled=23743
+[03h:13m:28s]   Oracle batches: 532/1334 | labeled=31665
+[03h:28m:24s]   Oracle batches: 665/1334 | labeled=39579
+[03h:43m:33s]   Oracle batches: 798/1334 | labeled=47490
+[03h:58m:32s]   Oracle batches: 931/1334 | labeled=55400
+[04h:13m:37s]   Oracle batches: 1064/1334 | labeled=63318
+[04h:28m:35s]   Oracle batches: 1197/1334 | labeled=71221
+[04h:43m:39s]   Oracle batches: 1330/1334 | labeled=79094
+[04h:44m:25s]   Oracle batches: 1334/1334 | labeled=79333
+[04h:44m:29s] STAGE 2 DONE: Labeled 79,333 positions (mean depth=4.17)
+[04h:44m:29s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[04h:44m:33s]   CV reg=(global=2.0e-05, pst=3.0e-04) -> val_bce=0.682633 (baseline=0.779584)
+[04h:44m:36s]   CV reg=(global=1.0e-04, pst=1.5e-03) -> val_bce=0.682965 (baseline=0.779584)
+[04h:44m:37s]   CV reg=(global=5.0e-04, pst=6.0e-03) -> val_bce=0.683815 (baseline=0.779584)
+[04h:44m:38s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.685823 (baseline=0.779584)
+[04h:44m:42s] STAGE 3A DONE: Val BCE 0.779584 -> 0.682633
+[04h:44m:42s] STAGE 3B: Running Gen-1 self-play bootstrapping (5000 games)...
+[04h:52m:15s]   Self-play: 240/5000 games | W/D/L=10/227/3 | pos=22950 | early_uniq=167
+[04h:59m:36s]   Self-play: 480/5000 games | W/D/L=15/454/11 | pos=45815 | early_uniq=173
+[05h:04m:13s]   Self-play: 720/5000 games | W/D/L=20/680/20 | pos=68694 | early_uniq=181
+[05h:09m:23s]   Self-play: 960/5000 games | W/D/L=31/904/25 | pos=91666 | early_uniq=191
+[05h:16m:09s]   Self-play: 1200/5000 games | W/D/L=37/1136/27 | pos=114804 | early_uniq=191
+[05h:20m:50s]   Self-play: 1440/5000 games | W/D/L=46/1361/33 | pos=137558 | early_uniq=193
+[05h:27m:38s]   Self-play: 1680/5000 games | W/D/L=55/1585/40 | pos=160284 | early_uniq=195
+[05h:33m:06s]   Self-play: 1920/5000 games | W/D/L=59/1817/44 | pos=183453 | early_uniq=195
+[05h:38m:42s]   Self-play: 2160/5000 games | W/D/L=66/2044/50 | pos=206147 | early_uniq=198
+[05h:45m:36s]   Self-play: 2400/5000 games | W/D/L=80/2263/57 | pos=228474 | early_uniq=198
+[05h:52m:01s]   Self-play: 2640/5000 games | W/D/L=90/2485/65 | pos=250985 | early_uniq=198
+[05h:59m:09s]   Self-play: 2880/5000 games | W/D/L=103/2705/72 | pos=273543 | early_uniq=198
+[06h:05m:30s]   Self-play: 3120/5000 games | W/D/L=114/2928/78 | pos=296453 | early_uniq=198
+[06h:10m:31s]   Self-play: 3360/5000 games | W/D/L=123/3156/81 | pos=319422 | early_uniq=198
+[06h:17m:35s]   Self-play: 3600/5000 games | W/D/L=133/3380/87 | pos=342133 | early_uniq=198
+[06h:33m:55s] STAGE 3B: Oracle-labeling 35000 Gen-1 positions...
+[06h:40m:42s]   Oracle batches: 58/584 | labeled=3439
+[06h:47m:13s]   Oracle batches: 116/584 | labeled=6877
+[06h:53m:44s]   Oracle batches: 174/584 | labeled=10304
+[07h:00m:16s]   Oracle batches: 232/584 | labeled=13725
+[07h:06m:43s]   Oracle batches: 290/584 | labeled=17096
+[07h:12m:26s]   Oracle batches: 348/584 | labeled=20462
+[07h:18m:54s]   Oracle batches: 406/584 | labeled=23898
+[07h:25m:22s]   Oracle batches: 464/584 | labeled=27322
+[07h:31m:48s]   Oracle batches: 522/584 | labeled=30749
+[07h:38m:19s]   Oracle batches: 580/584 | labeled=34126
+[07h:38m:31s]   Oracle batches: 584/584 | labeled=34365
+[07h:38m:38s]   CV reg=(global=2.0e-05, pst=3.0e-04) -> val_bce=0.684194 (baseline=0.685119)
+[07h:38m:41s]   CV reg=(global=1.0e-04, pst=1.5e-03) -> val_bce=0.684252 (baseline=0.685119)
+[07h:38m:42s]   CV reg=(global=5.0e-04, pst=6.0e-03) -> val_bce=0.684359 (baseline=0.685119)
+[07h:38m:43s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.684424 (baseline=0.685119)
+[07h:38m:47s] STAGE 3B DONE: Gen-2 Val BCE=0.684194 on 113,698 total positions
+[07h:38m:47s] STAGE 3C: Running 24 SPSA iterations (48 games/iter at depth 4)...
+[07h:40m:11s]   SPSA iter 1/24: +delta vs -delta = 1W-44D-3L (adv=-0.042)
+[07h:41m:25s]   SPSA iter 2/24: +delta vs -delta = 1W-44D-3L (adv=-0.042)
+[07h:42m:33s]   SPSA iter 3/24: +delta vs -delta = 2W-44D-2L (adv=+0.000)
+[07h:43m:46s]   SPSA iter 4/24: +delta vs -delta = 8W-38D-2L (adv=+0.125)
+[07h:44m:56s]   SPSA iter 5/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[07h:46m:08s]   SPSA iter 6/24: +delta vs -delta = 4W-44D-0L (adv=+0.083)
+[07h:47m:19s]   SPSA iter 7/24: +delta vs -delta = 11W-35D-2L (adv=+0.188)
+[07h:48m:22s]   SPSA iter 8/24: +delta vs -delta = 1W-46D-1L (adv=+0.000)
+[07h:49m:23s]   SPSA iter 9/24: +delta vs -delta = 4W-44D-0L (adv=+0.083)
+[07h:50m:34s]   SPSA iter 10/24: +delta vs -delta = 0W-44D-4L (adv=-0.083)
+[07h:51m:30s]   SPSA iter 11/24: +delta vs -delta = 0W-45D-3L (adv=-0.062)
+[07h:52m:46s]   SPSA iter 12/24: +delta vs -delta = 1W-40D-7L (adv=-0.125)
+[07h:53m:52s]   SPSA iter 13/24: +delta vs -delta = 2W-44D-2L (adv=+0.000)
+[07h:55m:10s]   SPSA iter 14/24: +delta vs -delta = 4W-43D-1L (adv=+0.062)
+[07h:56m:22s]   SPSA iter 15/24: +delta vs -delta = 2W-44D-2L (adv=+0.000)
+[07h:57m:36s]   SPSA iter 16/24: +delta vs -delta = 4W-44D-0L (adv=+0.083)
+[07h:58m:39s]   SPSA iter 17/24: +delta vs -delta = 1W-45D-2L (adv=-0.021)
+[07h:59m:53s]   SPSA iter 18/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[08h:01m:04s]   SPSA iter 19/24: +delta vs -delta = 1W-41D-6L (adv=-0.104)
+[08h:02m:25s]   SPSA iter 20/24: +delta vs -delta = 0W-47D-1L (adv=-0.021)
+[08h:03m:43s]   SPSA iter 21/24: +delta vs -delta = 2W-43D-3L (adv=-0.021)
+[08h:04m:46s]   SPSA iter 22/24: +delta vs -delta = 3W-45D-0L (adv=+0.062)
+[08h:06m:00s]   SPSA iter 23/24: +delta vs -delta = 4W-42D-2L (adv=+0.042)
+[08h:07m:12s]   SPSA iter 24/24: +delta vs -delta = 0W-41D-7L (adv=-0.146)
+[08h:07m:12s] STAGE 3C DONE.
+[08h:07m:12s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[08h:07m:12s]   Evaluating 1110 canonical opening positions at Depth 6...
+[08h:11m:28s] STAGE 4 DONE: Built 1110 opening book entries (6.2 KB compressed)
+[08h:11m:28s] STAGE 5A: Candidate selection (25 pairs? -> knockout screening at budget=1.78s, workers=6)...
+[00h:00m:00s] === STARTING PRODUCTION 18.5h TRAINING PIPELINE (workers=12) ===
+[00h:00m:00s] STAGE 1: Loading checkpoint stage1_gen0.pkl
+[00h:00m:00s] STAGE 2: Loading checkpoint oracle_gen0.npz
+[00h:00m:00s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[00h:00m:01s]   CV reg=(global=5.0e-05, pst=5.0e-04) -> val_bce=0.683115 alpha=0.603 (baseline=0.778167)
+[00h:00m:02s]   CV reg=(global=2.0e-04, pst=2.0e-03) -> val_bce=0.683550 alpha=0.593 (baseline=0.778167)
+[00h:00m:02s]   CV reg=(global=8.0e-04, pst=6.0e-03) -> val_bce=0.685180 alpha=0.266 (baseline=0.778167)
+[00h:00m:02s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.686034 alpha=0.210 (baseline=0.778167)
+[00h:00m:04s] STAGE 3A DONE: Val BCE 0.778167 -> 0.683115
+[00h:00m:04s] STAGE 3B: Loading cached oracle_gen1.npz...
+[00h:00m:05s]   CV reg=(global=5.0e-05, pst=5.0e-04) -> val_bce=0.684926 alpha=0.482 (baseline=0.806065)
+[00h:00m:06s]   CV reg=(global=2.0e-04, pst=2.0e-03) -> val_bce=0.685323 alpha=0.488 (baseline=0.806065)
+[00h:00m:07s]   CV reg=(global=8.0e-04, pst=6.0e-03) -> val_bce=0.686967 alpha=0.229 (baseline=0.806065)
+[00h:00m:08s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.687995 alpha=0.169 (baseline=0.806065)
+[00h:00m:10s] STAGE 3B DONE: Gen-2 Val BCE=0.684926 on 113,698 total positions
+[00h:00m:10s] STAGE 3C: Running 24 SPSA iterations (48 games/iter at depth 4)...
+[00h:01m:10s]   SPSA iter 1/24: +delta vs -delta = 1W-47D-0L (adv=+0.021)
+[00h:02m:19s]   SPSA iter 2/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[00h:03m:24s]   SPSA iter 3/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[00h:04m:20s]   SPSA iter 4/24: +delta vs -delta = 1W-46D-1L (adv=+0.000)
+[00h:05m:20s]   SPSA iter 5/24: +delta vs -delta = 0W-47D-1L (adv=-0.021)
+[00h:06m:19s]   SPSA iter 6/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[00h:07m:25s]   SPSA iter 7/24: +delta vs -delta = 0W-46D-2L (adv=-0.042)
+[00h:08m:33s]   SPSA iter 8/24: +delta vs -delta = 0W-47D-1L (adv=-0.021)
+[00h:09m:39s]   SPSA iter 9/24: +delta vs -delta = 0W-46D-2L (adv=-0.042)
+[00h:10m:41s]   SPSA iter 10/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[00h:11m:39s]   SPSA iter 11/24: +delta vs -delta = 1W-42D-5L (adv=-0.083)
+[00h:12m:44s]   SPSA iter 12/24: +delta vs -delta = 1W-42D-5L (adv=-0.083)
+[00h:13m:48s]   SPSA iter 13/24: +delta vs -delta = 3W-45D-0L (adv=+0.062)
+[00h:14m:57s]   SPSA iter 14/24: +delta vs -delta = 1W-43D-4L (adv=-0.062)
+[00h:15m:54s]   SPSA iter 15/24: +delta vs -delta = 0W-48D-0L (adv=+0.000)
+[00h:16m:57s]   SPSA iter 16/24: +delta vs -delta = 3W-45D-0L (adv=+0.062)
+[00h:18m:03s]   SPSA iter 17/24: +delta vs -delta = 1W-45D-2L (adv=-0.021)
+[00h:19m:10s]   SPSA iter 18/24: +delta vs -delta = 2W-44D-2L (adv=+0.000)
+[00h:20m:21s]   SPSA iter 19/24: +delta vs -delta = 3W-45D-0L (adv=+0.062)
+[00h:21m:23s]   SPSA iter 20/24: +delta vs -delta = 1W-46D-1L (adv=+0.000)
+[00h:22m:26s]   SPSA iter 21/24: +delta vs -delta = 1W-46D-1L (adv=+0.000)
+[00h:23m:20s]   SPSA iter 22/24: +delta vs -delta = 4W-43D-1L (adv=+0.062)
+[00h:24m:13s]   SPSA iter 23/24: +delta vs -delta = 2W-45D-1L (adv=+0.021)
+[00h:25m:18s]   SPSA iter 24/24: +delta vs -delta = 0W-47D-1L (adv=-0.021)
+[00h:25m:18s] STAGE 3C DONE.
+[00h:25m:18s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[00h:25m:18s]   Evaluating 1072 canonical opening positions at Depth 6...
+[00h:29m:34s] STAGE 4 DONE: Built 1072 opening book entries (5.9 KB compressed)
+[00h:29m:34s] STAGE 5A: Candidate selection (knockout screening at budget=1.78s, workers=4)...
+[00h:51m:31s]   [5A gen2_book] vs student_agent_julia10: 1W-28D-1L (50.0%) | t_mean=1.58s t_max=1.78s
+[01h:13m:58s]   [5A gen2_book] vs student_agent_bora3: 1W-27D-2L (48.3%) | t_mean=1.58s t_max=1.78s
+[01h:13m:58s]   ==> SCREENING gen2_book: 2W-55D-3L (49.2%)
+[01h:36m:11s]   [5A spsa_book] vs student_agent_julia10: 0W-30D-0L (50.0%) | t_mean=1.60s t_max=1.78s
+[01h:58m:36s]   [5A spsa_book] vs student_agent_bora3: 0W-28D-2L (46.7%) | t_mean=1.58s t_max=1.78s
+[01h:58m:36s]   ==> SCREENING spsa_book: 0W-58D-2L (48.3%)
+[02h:18m:45s]   [5A baseline_book] vs student_agent_julia10: 3W-26D-1L (53.3%) | t_mean=1.58s t_max=1.78s
+[02h:39m:23s]   [5A baseline_book] vs student_agent_bora3: 2W-27D-1L (51.7%) | t_mean=1.59s t_max=1.78s
+[02h:39m:23s]   ==> SCREENING baseline_book: 5W-53D-2L (52.5%)
+[02h:39m:23s] STAGE 5B: Full validation of champion 'baseline_book' (50 games/opp)...
+[03h:17m:58s]   [5B baseline_book] vs student_agent_julia10: 3W-47D-0L (53.0%) | P1=3/25 P2=0/25 | t_mean=1.59s t_max=1.78s
+[03h:53m:13s]   [5B baseline_book] vs student_agent_julia9: 1W-43D-6L (45.0%) | P1=1/25 P2=0/25 | t_mean=1.59s t_max=1.78s
+[04h:30m:12s]   [5B baseline_book] vs student_agent_julia5: 1W-47D-2L (49.0%) | P1=1/25 P2=0/25 | t_mean=1.59s t_max=1.78s
+[05h:07m:38s]   [5B baseline_book] vs student_agent_bora3: 2W-44D-4L (48.0%) | P1=0/25 P2=2/25 | t_mean=1.59s t_max=1.79s
+[05h:07m:38s]   ==> FINAL CHAMPION 'baseline_book' SCORE: 7W-181D-12L (48.8%)
+[05h:07m:38s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\agents\student_agent_julia11.py (45.7 KB, candidate=baseline_book)
+[05h:07m:53s] VALIDATION OUTPUT:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts\student_agent.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[PASS] file name / size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[PASS] registration: class StudentAgent registered as "student_agent"
+[PASS] step(self, board, reserves, player, opponent)
+[PASS] module level: only imports, constants and definitions
+[PASS] load (in-process): init_time 0.33 s
+[PASS] 2 games vs random_agent (allow_moves=True, win_length=4): W2 D0 L0 | max step 1.78 s | strikes 0 | forfeits 0
+Passing the validator does not mean your agent is good; it means the tournament can run it.
+RESULT: PASS (1 warning)
+
+[05h:07m:53s] === PIPELINE COMPLETE ===

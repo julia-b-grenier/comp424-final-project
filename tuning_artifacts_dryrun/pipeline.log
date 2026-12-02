@@ -1,0 +1,290 @@
+[00h:00m:00s] === STARTING FAST END-TO-END DRY RUN ===
+[00h:00m:00s] STAGE 1: Generating up to 24 diverse self-play games across 48 configs...
+[00h:00m:49s]   Self-play: 24/24 games | W/D/L=3/20/1 | pos=2174 | early_uniq=81
+[00h:00m:49s] STAGE 1 DONE: W/D/L=3/20/1, raw_pos=2174, early_uniq=81
+[00h:00m:49s] STAGE 2: Stratified 60 positions across orbits {0: 20, 1: 19, 2: 21} -> labeling at Depth 4...
+[00h:00m:53s]   Oracle batches: 1/12 | labeled=5
+[00h:00m:53s]   Oracle batches: 2/12 | labeled=10
+[00h:00m:53s]   Oracle batches: 3/12 | labeled=15
+[00h:00m:53s]   Oracle batches: 4/12 | labeled=20
+[00h:00m:53s]   Oracle batches: 5/12 | labeled=25
+[00h:00m:53s]   Oracle batches: 6/12 | labeled=30
+[00h:00m:54s]   Oracle batches: 7/12 | labeled=35
+[00h:00m:54s]   Oracle batches: 8/12 | labeled=40
+[00h:00m:55s]   Oracle batches: 9/12 | labeled=45
+[00h:00m:55s]   Oracle batches: 10/12 | labeled=50
+[00h:00m:55s]   Oracle batches: 11/12 | labeled=55
+[00h:00m:55s]   Oracle batches: 12/12 | labeled=60
+[00h:00m:55s] STAGE 2 DONE: Labeled 60 positions (mean depth=3.18)
+[00h:00m:55s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[00h:00m:55s]   CV reg=(global=1.0e-05, pst=2.0e-04) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:55s]   CV reg=(global=5.0e-05, pst=1.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:55s]   CV reg=(global=1.0e-04, pst=3.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:55s]   CV reg=(global=2.0e-04, pst=8.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:55s] STAGE 3A DONE: Val BCE 0.795688 -> 0.795688
+[00h:00m:55s] STAGE 3B: Running Gen-1 self-play bootstrapping (12 games)...
+[00h:01m:46s] STAGE 3B: Oracle-labeling 30 Gen-1 positions...
+[00h:01m:49s]   Oracle batches: 1/6 | labeled=5
+[00h:01m:50s]   Oracle batches: 2/6 | labeled=9
+[00h:01m:50s]   Oracle batches: 3/6 | labeled=14
+[00h:01m:50s]   Oracle batches: 4/6 | labeled=19
+[00h:01m:50s]   Oracle batches: 5/6 | labeled=24
+[00h:01m:50s]   Oracle batches: 6/6 | labeled=29
+[00h:01m:51s]   CV reg=(global=1.0e-05, pst=2.0e-04) -> val_bce=0.685371 (baseline=0.685371)
+[00h:01m:51s]   CV reg=(global=5.0e-05, pst=1.0e-03) -> val_bce=0.685371 (baseline=0.685371)
+[00h:01m:51s]   CV reg=(global=1.0e-04, pst=3.0e-03) -> val_bce=0.685371 (baseline=0.685371)
+[00h:01m:51s]   CV reg=(global=2.0e-04, pst=8.0e-03) -> val_bce=0.685371 (baseline=0.685371)
+[00h:01m:51s] STAGE 3B DONE: Gen-2 Val BCE=0.685371 on 89 total positions
+[00h:01m:51s] STAGE 3C: Running 2 SPSA iterations (12 games/iter at depth 3)...
+[00h:02m:02s]   SPSA iter 1/2: +delta vs -delta = 1W-11D-0L (adv=+0.083)
+[00h:02m:12s]   SPSA iter 2/2: +delta vs -delta = 0W-11D-1L (adv=-0.083)
+[00h:02m:12s] STAGE 3C DONE.
+[00h:02m:12s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[00h:02m:12s]   Evaluating 18 canonical opening positions at Depth 4...
+[00h:02m:16s] STAGE 4 DONE: Built 12 opening book entries (0.1 KB compressed)
+[00h:02m:16s] STAGE 5: Validating top candidates (4 games/opp, budget=0.30s, workers=4)...
+[00h:02m:29s]   [gen2_book] vs greedy_agent: 1W-1D-0L (75.0%) | t_mean=0.08s t_max=0.26s
+[00h:02m:33s]   [gen2_book] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.07s t_max=0.19s
+[00h:02m:33s]   ==> CANDIDATE gen2_book TOTAL: 3W-1D-0L (87.5%)
+[00h:02m:44s]   [spsa_book] vs greedy_agent: 2W-0D-0L (100.0%) | t_mean=0.07s t_max=0.22s
+[00h:02m:49s]   [spsa_book] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.08s t_max=0.22s
+[00h:02m:49s]   ==> CANDIDATE spsa_book TOTAL: 4W-0D-0L (100.0%)
+[00h:02m:59s]   [gen2_nobook] vs greedy_agent: 2W-0D-0L (100.0%) | t_mean=0.07s t_max=0.25s
+[00h:03m:03s]   [gen2_nobook] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.07s t_max=0.19s
+[00h:03m:03s]   ==> CANDIDATE gen2_nobook TOTAL: 4W-0D-0L (100.0%)
+[00h:03m:03s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent_julia11_dryrun.py (38.3 KB, candidate=spsa_book)
+[00h:03m:04s] VALIDATION OUTPUT:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent_julia11_dryrun.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[WARN] file is named 'student_agent_julia11_dryrun.py'; the submission must be student_agent.py (C-01)
+[PASS] file size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[FAIL] line 62: class StudentAgent is registered as 'student_agent_julia11'; it must be "student_agent" (C-04)
+[PASS] module level: only imports, constants and definitions
+RESULT: FAIL (2 warnings)
+
+[00h:03m:04s] VALIDATION STDERR:
+
+[00h:03m:04s] === PIPELINE COMPLETE ===
+[00h:00m:00s]   CV reg=(global=1.0e-05, pst=2.0e-04) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:00s]   CV reg=(global=5.0e-05, pst=1.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:00s]   CV reg=(global=1.0e-04, pst=3.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:00s]   CV reg=(global=2.0e-04, pst=8.0e-03) -> val_bce=0.795688 (baseline=0.795688)
+[00h:00m:00s] === STARTING FAST END-TO-END DRY RUN ===
+[00h:00m:00s] STAGE 1: Generating up to 24 diverse self-play games across 48 configs...
+[00h:00m:45s]   Self-play: 24/24 games | W/D/L=4/18/2 | pos=2021 | early_uniq=81
+[00h:00m:46s] STAGE 1 DONE: W/D/L=4/18/2, raw_pos=2021, early_uniq=81
+[00h:00m:46s] STAGE 2: Stratified 60 positions across orbits {0: 18, 2: 19, 1: 23} -> labeling at Depth 4...
+[00h:00m:49s]   Oracle batches: 1/12 | labeled=4
+[00h:00m:49s]   Oracle batches: 2/12 | labeled=9
+[00h:00m:49s]   Oracle batches: 3/12 | labeled=13
+[00h:00m:50s]   Oracle batches: 4/12 | labeled=18
+[00h:00m:50s]   Oracle batches: 5/12 | labeled=23
+[00h:00m:50s]   Oracle batches: 6/12 | labeled=28
+[00h:00m:51s]   Oracle batches: 7/12 | labeled=33
+[00h:00m:51s]   Oracle batches: 8/12 | labeled=38
+[00h:00m:51s]   Oracle batches: 9/12 | labeled=43
+[00h:00m:51s]   Oracle batches: 10/12 | labeled=48
+[00h:00m:51s]   Oracle batches: 11/12 | labeled=53
+[00h:00m:51s]   Oracle batches: 12/12 | labeled=58
+[00h:00m:51s] STAGE 2 DONE: Labeled 58 positions (mean depth=3.22)
+[00h:00m:51s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[00h:00m:51s]   CV reg=(global=1.0e-05, pst=2.0e-04) -> val_bce=0.675235 (baseline=0.798946)
+[00h:00m:51s]   CV reg=(global=5.0e-05, pst=1.0e-03) -> val_bce=0.677489 (baseline=0.798946)
+[00h:00m:51s]   CV reg=(global=1.0e-04, pst=3.0e-03) -> val_bce=0.682422 (baseline=0.798946)
+[00h:00m:51s]   CV reg=(global=2.0e-04, pst=8.0e-03) -> val_bce=0.687734 (baseline=0.798946)
+[00h:00m:51s] STAGE 3A DONE: Val BCE 0.798946 -> 0.675235
+[00h:00m:51s] STAGE 3B: Running Gen-1 self-play bootstrapping (12 games)...
+[00h:01m:41s] STAGE 3B: Oracle-labeling 30 Gen-1 positions...
+[00h:01m:45s]   Oracle batches: 1/6 | labeled=5
+[00h:01m:45s]   Oracle batches: 2/6 | labeled=10
+[00h:01m:45s]   Oracle batches: 3/6 | labeled=15
+[00h:01m:45s]   Oracle batches: 4/6 | labeled=20
+[00h:01m:45s]   Oracle batches: 5/6 | labeled=25
+[00h:01m:45s]   Oracle batches: 6/6 | labeled=30
+[00h:01m:46s]   CV reg=(global=1.0e-05, pst=2.0e-04) -> val_bce=0.758701 (baseline=0.698233)
+[00h:01m:46s]   CV reg=(global=5.0e-05, pst=1.0e-03) -> val_bce=0.720388 (baseline=0.698233)
+[00h:01m:46s]   CV reg=(global=1.0e-04, pst=3.0e-03) -> val_bce=0.707898 (baseline=0.698233)
+[00h:01m:46s]   CV reg=(global=2.0e-04, pst=8.0e-03) -> val_bce=0.701434 (baseline=0.698233)
+[00h:01m:46s] STAGE 3B DONE: Gen-2 Val BCE=0.701434 on 88 total positions
+[00h:01m:46s] STAGE 3C: Running 2 SPSA iterations (12 games/iter at depth 3)...
+[00h:01m:59s]   SPSA iter 1/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:02m:09s]   SPSA iter 2/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:02m:09s] STAGE 3C DONE.
+[00h:02m:09s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[00h:02m:09s]   Evaluating 18 canonical opening positions at Depth 4...
+[00h:02m:12s] STAGE 4 DONE: Built 16 opening book entries (0.2 KB compressed)
+[00h:02m:12s] STAGE 5: Validating top candidates (4 games/opp, budget=0.30s, workers=4)...
+[00h:02m:19s]   [gen2_book] vs greedy_agent: 2W-0D-0L (100.0%) | t_mean=0.05s t_max=0.16s
+[00h:02m:21s]   [gen2_book] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.04s t_max=0.08s
+[00h:02m:21s]   ==> CANDIDATE gen2_book TOTAL: 4W-0D-0L (100.0%)
+[00h:02m:30s]   [spsa_book] vs greedy_agent: 1W-1D-0L (75.0%) | t_mean=0.05s t_max=0.14s
+[00h:02m:33s]   [spsa_book] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.04s t_max=0.07s
+[00h:02m:33s]   ==> CANDIDATE spsa_book TOTAL: 3W-1D-0L (87.5%)
+[00h:02m:42s]   [gen2_nobook] vs greedy_agent: 1W-1D-0L (75.0%) | t_mean=0.05s t_max=0.18s
+[00h:02m:45s]   [gen2_nobook] vs random_agent: 2W-0D-0L (100.0%) | t_mean=0.05s t_max=0.09s
+[00h:02m:45s]   ==> CANDIDATE gen2_nobook TOTAL: 3W-1D-0L (87.5%)
+[00h:02m:45s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent_julia11_dryrun.py (38.3 KB, candidate=gen2_book)
+[00h:03m:03s] VALIDATION OUTPUT:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[PASS] file name / size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[PASS] registration: class StudentAgent registered as "student_agent"
+[PASS] step(self, board, reserves, player, opponent)
+[PASS] module level: only imports, constants and definitions
+[PASS] load (in-process): init_time 0.37 s
+[PASS] 2 games vs random_agent (allow_moves=True, win_length=4): W2 D0 L0 | max step 1.78 s | strikes 0 | forfeits 0
+Passing the validator does not mean your agent is good; it means the tournament can run it.
+RESULT: PASS (1 warning)
+
+[00h:03m:03s] === PIPELINE COMPLETE ===
+[00h:00m:00s] === STARTING FAST END-TO-END DRY RUN ===
+[00h:00m:00s] STAGE 1: Generating up to 24 diverse self-play games across 48 configs...
+[00h:00m:52s]   Self-play: 24/24 games | W/D/L=1/22/1 | pos=2253 | early_uniq=81
+[00h:00m:53s] STAGE 1 DONE: W/D/L=1/22/1, raw_pos=2253, early_uniq=81
+[00h:00m:53s] STAGE 2: Stratified 60 positions across orbits {2: 19, 0: 19, 1: 22} -> labeling at Depth 4...
+[00h:00m:57s]   Oracle batches: 1/12 | labeled=5
+[00h:00m:57s]   Oracle batches: 2/12 | labeled=10
+[00h:00m:57s]   Oracle batches: 3/12 | labeled=15
+[00h:00m:57s]   Oracle batches: 4/12 | labeled=20
+[00h:00m:57s]   Oracle batches: 5/12 | labeled=25
+[00h:00m:57s]   Oracle batches: 6/12 | labeled=30
+[00h:00m:58s]   Oracle batches: 7/12 | labeled=35
+[00h:00m:58s]   Oracle batches: 8/12 | labeled=40
+[00h:00m:58s]   Oracle batches: 9/12 | labeled=45
+[00h:00m:58s]   Oracle batches: 10/12 | labeled=50
+[00h:00m:58s]   Oracle batches: 11/12 | labeled=55
+[00h:00m:58s]   Oracle batches: 12/12 | labeled=60
+[00h:00m:59s] STAGE 2 DONE: Labeled 60 positions (mean depth=3.13)
+[00h:00m:59s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[00h:00m:59s]   CV reg=(global=2.0e-05, pst=3.0e-04) -> val_bce=0.714936 (baseline=0.831097)
+[00h:00m:59s]   CV reg=(global=1.0e-04, pst=1.5e-03) -> val_bce=0.710673 (baseline=0.831097)
+[00h:00m:59s]   CV reg=(global=5.0e-04, pst=6.0e-03) -> val_bce=0.711795 (baseline=0.831097)
+[00h:00m:59s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.718284 (baseline=0.831097)
+[00h:00m:59s] STAGE 3A DONE: Val BCE 0.831097 -> 0.710673
+[00h:00m:59s] STAGE 3B: Running Gen-1 self-play bootstrapping (12 games)...
+[00h:01m:32s] STAGE 3B: Oracle-labeling 30 Gen-1 positions...
+[00h:01m:36s]   Oracle batches: 1/6 | labeled=5
+[00h:01m:36s]   Oracle batches: 2/6 | labeled=10
+[00h:01m:36s]   Oracle batches: 3/6 | labeled=15
+[00h:01m:37s]   Oracle batches: 4/6 | labeled=20
+[00h:01m:37s]   Oracle batches: 5/6 | labeled=25
+[00h:01m:37s]   Oracle batches: 6/6 | labeled=30
+[00h:01m:37s]   CV reg=(global=2.0e-05, pst=3.0e-04) -> val_bce=0.705228 (baseline=0.676938)
+[00h:01m:37s]   CV reg=(global=1.0e-04, pst=1.5e-03) -> val_bce=0.689276 (baseline=0.676938)
+[00h:01m:37s]   CV reg=(global=5.0e-04, pst=6.0e-03) -> val_bce=0.683188 (baseline=0.676938)
+[00h:01m:37s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.681269 (baseline=0.676938)
+[00h:01m:37s] STAGE 3B DONE: Gen-2 Val BCE=0.681269 on 90 total positions
+[00h:01m:37s] STAGE 3C: Running 2 SPSA iterations (12 games/iter at depth 3)...
+[00h:01m:42s]   SPSA iter 1/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:01m:50s]   SPSA iter 2/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:01m:50s] STAGE 3C DONE.
+[00h:01m:50s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[00h:01m:50s]   Evaluating 18 canonical opening positions at Depth 4...
+[00h:01m:54s] STAGE 4 DONE: Built 14 opening book entries (0.1 KB compressed)
+[00h:01m:54s] STAGE 5A: Candidate selection (2 pairs? -> knockout screening at budget=0.30s, workers=4)...
+[00h:02m:06s]   [5A gen2_book] vs greedy_agent: 3W-1D-0L (87.5%) | t_mean=0.05s t_max=0.26s
+[00h:02m:09s]   [5A gen2_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.06s t_max=0.14s
+[00h:02m:09s]   ==> SCREENING gen2_book: 7W-1D-0L (93.8%)
+[00h:02m:19s]   [5A spsa_book] vs greedy_agent: 3W-1D-0L (87.5%) | t_mean=0.06s t_max=0.22s
+[00h:02m:23s]   [5A spsa_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.08s t_max=0.30s
+[00h:02m:23s]   ==> SCREENING spsa_book: 7W-1D-0L (93.8%)
+[00h:02m:30s]   [5A baseline_book] vs greedy_agent: 4W-0D-0L (100.0%) | t_mean=0.06s t_max=0.14s
+[00h:02m:33s]   [5A baseline_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.06s t_max=0.18s
+[00h:02m:33s]   ==> SCREENING baseline_book: 8W-0D-0L (100.0%)
+[00h:02m:33s] STAGE 5B: Full validation of champion 'baseline_book' (4 games/opp)...
+[00h:02m:38s]   [5B baseline_book] vs greedy_agent: 4W-0D-0L (100.0%) | P1=2/2 P2=2/2 | t_mean=0.09s t_max=0.26s
+[00h:02m:41s]   [5B baseline_book] vs random_agent: 4W-0D-0L (100.0%) | P1=2/2 P2=2/2 | t_mean=0.07s t_max=0.19s
+[00h:02m:41s]   ==> FINAL CHAMPION 'baseline_book' SCORE: 8W-0D-0L (100.0%)
+[00h:02m:41s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent_julia11_dryrun.py (37.9 KB, candidate=baseline_book)
+[00h:02m:56s] VALIDATION OUTPUT:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[PASS] file name / size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[PASS] registration: class StudentAgent registered as "student_agent"
+[PASS] step(self, board, reserves, player, opponent)
+[PASS] module level: only imports, constants and definitions
+[PASS] load (in-process): init_time 0.37 s
+[PASS] 2 games vs random_agent (allow_moves=True, win_length=4): W2 D0 L0 | max step 1.78 s | strikes 0 | forfeits 0
+Passing the validator does not mean your agent is good; it means the tournament can run it.
+RESULT: PASS (1 warning)
+
+[00h:02m:56s] === PIPELINE COMPLETE ===
+[00h:00m:00s] === STARTING FAST END-TO-END DRY RUN ===
+[00h:00m:00s] STAGE 1: Generating up to 24 diverse self-play games across 48 configs...
+[00h:00m:56s] STAGE 1 DONE: W/D/L=2/18/0, raw_pos=1848, early_uniq=70
+[00h:00m:56s] STAGE 2: Stratified 60 positions across orbits {1: 19, 0: 23, 2: 18} -> labeling at Depth 4...
+[00h:00m:59s]   Oracle batches: 1/12 | labeled=5
+[00h:00m:59s]   Oracle batches: 2/12 | labeled=10
+[00h:00m:59s]   Oracle batches: 3/12 | labeled=15
+[00h:00m:59s]   Oracle batches: 4/12 | labeled=20
+[00h:01m:00s]   Oracle batches: 5/12 | labeled=25
+[00h:01m:00s]   Oracle batches: 6/12 | labeled=30
+[00h:01m:00s]   Oracle batches: 7/12 | labeled=35
+[00h:01m:01s]   Oracle batches: 8/12 | labeled=40
+[00h:01m:01s]   Oracle batches: 9/12 | labeled=45
+[00h:01m:02s]   Oracle batches: 10/12 | labeled=50
+[00h:01m:02s]   Oracle batches: 11/12 | labeled=55
+[00h:01m:02s]   Oracle batches: 12/12 | labeled=60
+[00h:01m:02s] STAGE 2 DONE: Labeled 60 positions (mean depth=3.20)
+[00h:01m:02s] STAGE 3A: Fitting weights_gen1 with cross-validated L2 regularization...
+[00h:01m:02s]   CV reg=(global=5.0e-05, pst=5.0e-04) -> val_bce=0.728681 alpha=2.500 (baseline=0.788968)
+[00h:01m:02s]   CV reg=(global=2.0e-04, pst=2.0e-03) -> val_bce=0.748852 alpha=2.500 (baseline=0.788968)
+[00h:01m:02s]   CV reg=(global=8.0e-04, pst=6.0e-03) -> val_bce=0.702213 alpha=1.224 (baseline=0.788968)
+[00h:01m:02s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.686931 alpha=0.551 (baseline=0.788968)
+[00h:01m:02s] STAGE 3A DONE: Val BCE 0.788968 -> 0.686931
+[00h:01m:02s] STAGE 3B: Running Gen-1 self-play bootstrapping (12 games)...
+[00h:01m:45s] STAGE 3B: Oracle-labeling 30 Gen-1 positions...
+[00h:01m:48s]   Oracle batches: 1/6 | labeled=5
+[00h:01m:48s]   Oracle batches: 2/6 | labeled=10
+[00h:01m:48s]   Oracle batches: 3/6 | labeled=15
+[00h:01m:48s]   Oracle batches: 4/6 | labeled=20
+[00h:01m:49s]   Oracle batches: 5/6 | labeled=25
+[00h:01m:49s]   Oracle batches: 6/6 | labeled=29
+[00h:01m:50s]   CV reg=(global=5.0e-05, pst=5.0e-04) -> val_bce=0.715175 alpha=2.500 (baseline=0.751395)
+[00h:01m:50s]   CV reg=(global=2.0e-04, pst=2.0e-03) -> val_bce=0.712147 alpha=2.500 (baseline=0.751395)
+[00h:01m:50s]   CV reg=(global=8.0e-04, pst=6.0e-03) -> val_bce=0.718684 alpha=2.500 (baseline=0.751395)
+[00h:01m:50s]   CV reg=(global=2.0e-03, pst=2.0e-02) -> val_bce=0.696307 alpha=0.981 (baseline=0.751395)
+[00h:01m:50s] STAGE 3B DONE: Gen-2 Val BCE=0.696307 on 89 total positions
+[00h:01m:50s] STAGE 3C: Running 2 SPSA iterations (12 games/iter at depth 3)...
+[00h:02m:05s]   SPSA iter 1/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:02m:19s]   SPSA iter 2/2: +delta vs -delta = 0W-12D-0L (adv=+0.000)
+[00h:02m:19s] STAGE 3C DONE.
+[00h:02m:19s] STAGE 4: Building D4-canonical Depth-6 Opening Book for early-game positions...
+[00h:02m:19s]   Evaluating 18 canonical opening positions at Depth 4...
+[00h:02m:23s] STAGE 4 DONE: Built 13 opening book entries (0.1 KB compressed)
+[00h:02m:23s] STAGE 5A: Candidate selection (knockout screening at budget=0.30s, workers=4)...
+[00h:02m:30s]   [5A gen2_book] vs greedy_agent: 4W-0D-0L (100.0%) | t_mean=0.08s t_max=0.24s
+[00h:02m:33s]   [5A gen2_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.06s t_max=0.14s
+[00h:02m:33s]   ==> SCREENING gen2_book: 8W-0D-0L (100.0%)
+[00h:02m:40s]   [5A spsa_book] vs greedy_agent: 4W-0D-0L (100.0%) | t_mean=0.08s t_max=0.20s
+[00h:02m:43s]   [5A spsa_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.08s t_max=0.22s
+[00h:02m:43s]   ==> SCREENING spsa_book: 8W-0D-0L (100.0%)
+[00h:02m:51s]   [5A baseline_book] vs greedy_agent: 4W-0D-0L (100.0%) | t_mean=0.09s t_max=0.29s
+[00h:02m:54s]   [5A baseline_book] vs random_agent: 4W-0D-0L (100.0%) | t_mean=0.06s t_max=0.13s
+[00h:02m:54s]   ==> SCREENING baseline_book: 8W-0D-0L (100.0%)
+[00h:02m:54s] STAGE 5B: Full validation of champion 'gen2_book' (4 games/opp)...
+[00h:03m:01s]   [5B gen2_book] vs greedy_agent: 4W-0D-0L (100.0%) | P1=2/2 P2=2/2 | t_mean=0.10s t_max=0.30s
+[00h:03m:05s]   [5B gen2_book] vs random_agent: 4W-0D-0L (100.0%) | P1=2/2 P2=2/2 | t_mean=0.10s t_max=0.26s
+[00h:03m:05s]   ==> FINAL CHAMPION 'gen2_book' SCORE: 8W-0D-0L (100.0%)
+[00h:03m:05s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent_julia11_dryrun.py (38.1 KB, candidate=gen2_book)
+[00h:03m:19s] VALIDATION OUTPUT:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts_dryrun\student_agent.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[PASS] file name / size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[PASS] registration: class StudentAgent registered as "student_agent"
+[PASS] step(self, board, reserves, player, opponent)
+[PASS] module level: only imports, constants and definitions
+[PASS] load (in-process): init_time 0.35 s
+[PASS] 2 games vs random_agent (allow_moves=True, win_length=4): W2 D0 L0 | max step 1.78 s | strikes 0 | forfeits 0
+Passing the validator does not mean your agent is good; it means the tournament can run it.
+RESULT: PASS (1 warning)
+
+[00h:03m:19s] === PIPELINE COMPLETE ===

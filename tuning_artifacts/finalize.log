@@ -1,0 +1,36 @@
+[00h:00m:00s] === FINALIZE JULIA11: LOCKED-GLOBAL PST + CLEAN W0 OPENING BOOK ===
+[00h:00m:01s]   PST CV reg=5.0e-03 -> val_bce=0.718412 | tempo=(+160.0,+160.0) | PST std=116.5 [-200.0, +200.0]
+[00h:00m:03s]   PST CV reg=1.0e-02 -> val_bce=0.718490 | tempo=(+160.0,+160.0) | PST std=96.1 [-200.0, +200.0]
+[00h:00m:04s]   PST CV reg=2.5e-02 -> val_bce=0.718688 | tempo=(+160.0,+160.0) | PST std=64.5 [-198.1, +200.0]
+[00h:00m:05s] Building clean w0 Depth-6 Opening Book (1072 states)...
+[00h:03m:55s] Opening book w0 complete: 1072 entries (5.9 KB compressed)
+[00h:20m:07s]   [Screen w0_normal_nobook] vs student_agent_julia9: 2W-22D-0L (54.2%) | P1=2/12 P2=0/12 | mean=1.67s max=1.78s
+[00h:37m:27s]   [Screen w0_normal_nobook] vs student_agent_bora3: 1W-23D-0L (52.1%) | P1=1/12 P2=0/12 | mean=1.67s max=1.78s
+[00h:37m:27s]   ==> w0_normal_nobook SCREENING TOTAL: 3W-45D-0L (53.1%)
+[00h:53m:20s]   [Screen w0_normal_bookW0] vs student_agent_julia9: 2W-22D-0L (54.2%) | P1=2/12 P2=0/12 | mean=1.60s max=1.79s
+[01h:10m:19s]   [Screen w0_normal_bookW0] vs student_agent_bora3: 1W-22D-1L (50.0%) | P1=1/12 P2=0/12 | mean=1.59s max=1.78s
+[01h:10m:19s]   ==> w0_normal_bookW0 SCREENING TOTAL: 3W-44D-1L (52.1%)
+[01h:26m:11s]   [Screen pst_normal_bookW0] vs student_agent_julia9: 2W-22D-0L (54.2%) | P1=0/12 P2=2/12 | mean=1.60s max=1.78s
+[01h:43m:08s]   [Screen pst_normal_bookW0] vs student_agent_bora3: 1W-22D-1L (50.0%) | P1=1/12 P2=0/12 | mean=1.59s max=1.78s
+[01h:43m:08s]   ==> pst_normal_bookW0 SCREENING TOTAL: 3W-44D-1L (52.1%)
+[01h:43m:08s] === FINAL CONFIRMATION FOR 'w0_normal_nobook' (36 games/opp) ===
+[02h:11m:34s]   [Final w0_normal_nobook] vs student_agent_julia10: 2W-34D-0L (52.8%) | P1=2/18 P2=0/18 | mean=1.68s max=1.78s
+[02h:38m:38s]   [Final w0_normal_nobook] vs student_agent_julia9: 2W-33D-1L (51.4%) | P1=2/18 P2=0/18 | mean=1.68s max=1.79s
+[03h:05m:35s]   [Final w0_normal_nobook] vs student_agent_julia5: 3W-33D-0L (54.2%) | P1=1/18 P2=2/18 | mean=1.68s max=1.78s
+[03h:34m:24s]   [Final w0_normal_nobook] vs student_agent_bora3: 2W-34D-0L (52.8%) | P1=2/18 P2=0/18 | mean=1.67s max=1.78s
+[03h:34m:24s] ==> FINAL CHAMPION 'w0_normal_nobook': 9W-134D-1L (52.8%)
+[03h:34m:24s] EXPORTED C:\Users\kico1\Documents\GitHub\comp424-final-project\agents\student_agent_julia11.py (37.8 KB, even_depth_commit=False)
+[03h:34m:38s] VALIDATION:
+VALIDATION of C:\Users\kico1\Documents\GitHub\comp424-final-project\tuning_artifacts\student_agent.py  (python 3.14.6, numpy 2.4.6)
+[WARN] this check runs on Python 3.14.6 with numpy 2.4.6, but the tournament uses Python 3.11 with numpy 1.26; run it with those versions (C-02)
+[PASS] file name / size / encoding
+[PASS] syntax
+[PASS] imports: __future__, base64, math, pickle, time, zlib, constants, agents.agent, helpers, store
+[PASS] registration: class StudentAgent registered as "student_agent"
+[PASS] step(self, board, reserves, player, opponent)
+[PASS] module level: only imports, constants and definitions
+[PASS] load (in-process): init_time 0.34 s
+[PASS] 2 games vs random_agent (allow_moves=True, win_length=4): W2 D0 L0 | max step 1.78 s | strikes 0 | forfeits 0
+Passing the validator does not mean your agent is good; it means the tournament can run it.
+RESULT: PASS (1 warning)
+

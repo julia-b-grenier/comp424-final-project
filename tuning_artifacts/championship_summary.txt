@@ -1,0 +1,28 @@
+==================================================================================================
+6-AGENT CHAMPIONSHIP LEADERBOARD (Exhaustive 48 Configs x 2 Seats = 96 Games/Pairing)
+==================================================================================================
+Rank | Agent                    |    Elo | Games |   W   D   L | Score % |  MeanT |  MaxT | SoftTO
+--------------------------------------------------------------------------------------------------
+   1 | student_agent_julia13    | 1532.0 |   480 |  31 440   9 |   52.3% | 1.633s | 1.86s |      0
+   2 | student_agent_julia12    | 1527.2 |   480 |  25 444  11 |   51.5% | 1.637s | 1.80s |      0
+   3 | student_agent_julia10    | 1521.1 |   480 |  18 448  14 |   50.4% | 1.686s | 1.83s |      0
+   4 | student_agent_julia9     | 1517.5 |   480 |  21 436  23 |   49.8% | 1.516s | 1.70s |      0
+   5 | student_agent_julia11    | 1514.5 |   480 |  10 453  17 |   49.3% | 1.667s | 1.81s |      0
+   6 | student_agent_bora3      | 1500.0 |   480 |  11 427  42 |   46.8% | 1.752s | 1.87s |      0
+==================================================================================================
+PAIRWISE MATCHUP BREAKDOWN:
+  student_agent_julia12  vs student_agent_julia11  (96g):  6W-88D- 2L ( 52.1%) | P1:+4/-1 P2:+2/-1 | Orbits C:50% E:54% Ctr:50%
+  student_agent_julia12  vs student_agent_julia10  (96g):  5W-90D- 1L ( 52.1%) | P1:+0/-1 P2:+5/-0 | Orbits C:50% E:54% Ctr:50%
+  student_agent_julia12  vs student_agent_julia9   (96g):  5W-91D- 0L ( 52.6%) | P1:+3/-0 P2:+2/-0 | Orbits C:54% E:53% Ctr:50%
+  student_agent_julia12  vs student_agent_bora3    (96g):  7W-87D- 2L ( 52.6%) | P1:+1/-2 P2:+6/-0 | Orbits C:52% E:53% Ctr:52%
+  student_agent_julia11  vs student_agent_julia10  (96g):  3W-91D- 2L ( 50.5%) | P1:+1/-2 P2:+2/-0 | Orbits C:50% E:51% Ctr:50%
+  student_agent_julia11  vs student_agent_julia9   (96g):  1W-94D- 1L ( 50.0%) | P1:+1/-0 P2:+0/-1 | Orbits C:48% E:51% Ctr:50%
+  student_agent_julia11  vs student_agent_bora3    (96g):  4W-91D- 1L ( 51.6%) | P1:+3/-1 P2:+1/-0 | Orbits C:50% E:51% Ctr:54%
+  student_agent_julia10  vs student_agent_julia9   (96g):  5W-90D- 1L ( 52.1%) | P1:+3/-1 P2:+2/-0 | Orbits C:50% E:54% Ctr:50%
+  student_agent_julia10  vs student_agent_bora3    (96g):  9W-87D- 0L ( 54.7%) | P1:+2/-0 P2:+7/-0 | Orbits C:54% E:55% Ctr:54%
+  student_agent_julia9   vs student_agent_bora3    (96g): 15W-75D- 6L ( 54.7%) | P1:+3/-0 P2:+12/-6 | Orbits C:58% E:51% Ctr:58%
+  student_agent_julia13  vs student_agent_julia12  (96g):  6W-88D- 2L ( 52.1%) | P1:+3/-2 P2:+3/-0 | Orbits C:50% E:54% Ctr:50%
+  student_agent_julia13  vs student_agent_julia11  (96g):  7W-89D- 0L ( 53.6%) | P1:+3/-0 P2:+4/-0 | Orbits C:50% E:57% Ctr:50%
+  student_agent_julia13  vs student_agent_julia10  (96g):  5W-90D- 1L ( 52.1%) | P1:+3/-1 P2:+2/-0 | Orbits C:52% E:53% Ctr:50%
+  student_agent_julia13  vs student_agent_julia9   (96g):  6W-86D- 4L ( 51.0%) | P1:+4/-3 P2:+2/-1 | Orbits C:58% E:49% Ctr:48%
+  student_agent_julia13  vs student_agent_bora3    (96g):  7W-87D- 2L ( 52.6%) | P1:+0/-1 P2:+7/-1 | Orbits C:54% E:50% Ctr:56%
