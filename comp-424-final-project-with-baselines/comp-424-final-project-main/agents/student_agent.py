@@ -1,16 +1,9 @@
-"""Student agent: student_agent_julia13
+"""Goblet Gobblers agent (julia13).
 
-Clean midgame-throughput & fork-safety upgrade over student_agent_julia12:
-1. Preserves julia12's exact full-speed 96-bit bitboard, staged gobble-first ordering,
-   lossless PVS, Safe LMR (8/5, R=2 at 14+, including root LMR), opponent-only quiescence,
-   bounded horizon threat extensions, and safe 1.78s time budget
-2. 2-Generation Rotating Eval Cache: eliminates julia12's 0% midgame eval-cache saturation,
-   sustaining 20-40% eval cache hits and +20% midgame node throughput without slowing openings
-3. Bounded Between-Turn TT Pruning: trims shallow depth <= 1 entries between turns once
-   TABLE_LIMIT (393,216) is exceeded, keeping memory bounded across 100-ply games while
-   preserving deep interior subtrees
-4. Exact Near-Line LMR Guard: checks active-threat count instead of a boolean flag so building
-   a second simultaneous 3-in-a-row / fork is never prematurely reduced by LMR
+Uses iterative deepening, PVS, bitboards, and a game-specific evaluation.
+Compared with julia12, this version rotates the evaluation cache, prunes
+shallow transposition entries between turns, and avoids reducing moves
+that increase the number of near-winning lines.
 """
 from math import inf
 from time import perf_counter
@@ -20,23 +13,23 @@ from agents.agent import Agent
 from helpers import LINES, Move
 from store import register_agent
 
-MATE_SCORE = 10_000_000     # Base win/loss score; subtract ply so faster mates rank higher
-TABLE_LIMIT = 393_216       # Soft cap for between-turn shallow TT pruning (~3 * 2^17)
-EVAL_CACHE_LIMIT = 196_608  # Rotation cap per eval cache generation (<= 2x live entries)
-EXACT, LOWER, UPPER = 0, 1, 2  # TT bounds: exact, fail-high lower (>= beta), fail-low upper (<= alpha)
-TIME_BUDGET = 1.78          # Target search cap (s), leaving ~220ms buffer below 2.0s limit
+mate_score = 10_000_000  # Base win/loss score; prefer earlier wins and later losses
+table_limit = 393_216  # Threshold for pruning the transposition table between turns
+eval_cache_limit = 196_608  # Maximum entries per evaluation cache generation
+exact, lower, upper = 0, 1, 2  # Transposition table bound types
+time_budget = 1.78  # Search budget in seconds, leaving a 220 ms safety margin
 
-# Heuristic line score table [held_count][blocker_count] for WIN_LENGTH=4 (~2.6x decay per blocker)
-HB_WEIGHTS_4 = (
+# Line scores indexed by friendly pieces and opponent blockers (four-in-a-row)
+hb_weights_4 = (
     (0, 0, 0, 0, 0),
     (500, 192, 74, 28, 0),
     (2000, 770, 296, 0, 0),
     (6800, 2618, 0, 0, 0),
     (0, 0, 0, 0, 0),
 )
-# Fallback line weights & blocker attenuation (*1000 integer scale) if WIN_LENGTH=3
-LINE_WEIGHTS_3 = (0, 600, 4200, 0)
-BLOCKER_FACTOR_3 = (1000, 385, 148, 57, 22)
+# Fallback weights for three-in-a-row. Blocker factors are scaled by 1000
+line_weights_3 = (0, 600, 4200, 0)
+blocker_factor_3 = (1000, 385, 148, 57, 22)
 
 
 class SearchTimeout(Exception):
@@ -46,38 +39,32 @@ class SearchTimeout(Exception):
 
 @register_agent("student_agent")
 class StudentAgent(Agent):
-    """High-speed PVS bitboard engine with 2-gen eval cache, bounded TT, and fork-safe LMR."""
+    """Goblet Gobblers agent using PVS and iterative deepening."""
 
     def __init__(self):
         super().__init__()
         self.name = "StudentAgentJulia13"
         self.turn_count = 0
         self.completed_depth = 0
-        self.table = {}               # Transposition table: (code, stock, other_stock, player) -> entry
-        self.eval_cache = {}          # Active antisymmetric eval cache normalized to P1's perspective
-        self.prev_eval_cache = {}     # Previous eval generation retained across rotation
-        self.history = {1: {}, 2: {}} # Cutoff history heuristic per player: move -> score
-        self.killer_moves = {}        # Dual killer slots per ply: ply -> (k0, k1)
+        self.table = {}  # Transposition table: (code, stock, other_stock, player) -> entry
+        self.eval_cache = {}  # Current evaluation cache, storing scores from Player 1's perspective
+        self.prev_eval_cache = {}  # Previous evaluation cache
+        self.history = {1: {}, 2: {}}  # History scores for each player
+        self.killer_moves = {}  # Two killer moves per ply
         self.nodes = 0
 
-        # Precompute 4x4 square coordinates, 1-hot bitmasks, and Manhattan centrality
-        self.cells = tuple(
-            (r, c) for r in range(constants.BOARD_SIZE)
-            for c in range(constants.BOARD_SIZE)
-        )
+        # Precompute square coordinates, bitmasks, and centrality scores
+        self.cells = tuple((r, c) for r in range(constants.BOARD_SIZE)
+                           for c in range(constants.BOARD_SIZE))
         self.bits = tuple(1 << i for i in range(16))
         self.full = (1 << 16) - 1
-        self.centrality = tuple(
-            min(r, constants.BOARD_SIZE - 1 - r) + min(c, constants.BOARD_SIZE - 1 - c)
-            for r, c in self.cells
-        )
+        self.centrality = tuple(min(r, constants.BOARD_SIZE - 1 - r) + min(c, constants.BOARD_SIZE - 1 - c)
+                                for r, c in self.cells)
         indexes = {cell: i for i, cell in enumerate(self.cells)}
-        self.lines = {
-            length: tuple(sum(self.bits[indexes[cell]] for cell in line) for line in lines)
-            for length, lines in LINES.items()
-        }
+        self.lines = {length: tuple(sum(self.bits[indexes[cell]] for cell in line) for line in lines)
+                      for length, lines in LINES.items()}
 
-        # Decode every 6-bit cell stack (low | mid<<2 | high<<4) -> (top_owner, top_size, below_stack)
+        # Look up the owner and size of the top piece and the stack below it
         top_table = []
         for stack in range(64):
             high, mid, low = (stack >> 4) & 3, (stack >> 2) & 3, stack & 3
@@ -92,7 +79,7 @@ class StudentAgent(Agent):
             top_table.append((owner, size, below))
         self.top = tuple(top_table)
 
-        # Precompute O(1) win & 1-away threat tables over all 2^16 occupancy masks
+        # Precompute wins and lines missing one square for every occupancy mask
         self.wins = {}
         self.near = {}
         for length, lines in self.lines.items():
@@ -114,11 +101,9 @@ class StudentAgent(Agent):
             self.wins[length] = wins
             self.near[length] = near
 
-    # ------------------------------------------------------------------
-    # State Encoding & O(1) Immediate Win Check
-    # ------------------------------------------------------------------
+    # State encoding and immediate wins
     def encode(self, board, reserves, player):
-        """Pack 4x4x3 board into a 96-bit int plus 16-bit planar top-piece masks."""
+        """Encode the board, visible pieces, obstacle, and reserves as integers."""
         code = obstacle = mine = theirs = s0 = s1 = s2 = 0
         bits = self.bits
         top = self.top
@@ -149,7 +134,7 @@ class StudentAgent(Agent):
         return code, obstacle, mine, theirs, (s0, s1, s2), stocks
 
     def winning_move(self, code, mine, theirs, sizes, stock, player):
-        """Return an immediate legal winning move if `player` has a 1-gap line completion."""
+        """Find a move that completes a winning line without revealing an opponent win."""
         obstacle = self.obstacle
         top = self.top
         allow_moves = self.allow_moves
@@ -179,18 +164,17 @@ class StudentAgent(Agent):
                             return src, dest, size
         return None
 
-    # ------------------------------------------------------------------
-    # Fast 2-Generation Cached Combinatorial Evaluation
-    # ------------------------------------------------------------------
+    # Position evaluation
     def evaluate(self, code, mine, theirs, sizes, stock, other_stock, player):
-        """Return antisymmetric integer heuristic score from `player`'s perspective."""
+        """Evaluate the position from the current player's perspective."""
         cache_key = (code, stock, other_stock) if player == 1 else (code, other_stock, stock)
         cached = self.eval_cache.get(cache_key)
         if cached is not None:
             return cached if player == 1 else -cached
+        # Reuse older evaluations and copy them forward if there is room.
         cached = self.prev_eval_cache.get(cache_key)
         if cached is not None:
-            if len(self.eval_cache) < EVAL_CACHE_LIMIT:
+            if len(self.eval_cache) < eval_cache_limit:
                 self.eval_cache[cache_key] = cached
             return cached if player == 1 else -cached
 
@@ -202,8 +186,8 @@ class StudentAgent(Agent):
         win_len = self.win_length
 
         for owned, opposing, reserve, side, sign in (
-            (mine, theirs, stock, player, 1),
-            (theirs, mine, other_stock, 3 - player, -1),
+                (mine, theirs, stock, player, 1),
+                (theirs, mine, other_stock, 3 - player, -1),
         ):
             res_small = reserve & 3
             res_med = (reserve >> 2) & 3
@@ -213,11 +197,7 @@ class StudentAgent(Agent):
             c1 = (owned & s1).bit_count()
             c2 = (owned & s2).bit_count()
 
-            score = (
-                100 * res_small + 220 * res_med + 480 * res_large
-                + 140 * c0 + 320 * c1 + 600 * c2
-            )
-
+            score = (100 * res_small + 220 * res_med + 480 * res_large + 140 * c0 + 320 * c1 + 600 * c2)
             threats = 0
             avail_large = res_large + (c2 if allow_moves else 0)
             avail_med = res_med + (c1 if allow_moves else 0)
@@ -229,6 +209,7 @@ class StudentAgent(Agent):
                 gaps = line ^ held
                 blockers = opposing & gaps
 
+                # Skip lines whose blockers cannot be covered with available pieces.
                 if blockers & s2:
                     continue
                 med_blockers = (blockers & s1).bit_count()
@@ -239,11 +220,11 @@ class StudentAgent(Agent):
                     continue
 
                 if win_len == 4:
-                    score += HB_WEIGHTS_4[held.bit_count()][blockers.bit_count()]
+                    score += hb_weights_4[held.bit_count()][blockers.bit_count()]
                     score += 350 * (held & s2).bit_count()
                 else:
-                    val = LINE_WEIGHTS_3[held.bit_count()] + 450 * (held & s2).bit_count()
-                    score += (val * BLOCKER_FACTOR_3[blockers.bit_count()]) // 1000
+                    val = line_weights_3[held.bit_count()] + 450 * (held & s2).bit_count()
+                    score += (val * blocker_factor_3[blockers.bit_count()]) // 1000
 
                 if not (gaps & (gaps - 1)) and gaps:
                     dest = gaps.bit_length() - 1
@@ -272,18 +253,16 @@ class StudentAgent(Agent):
                 score += 4200
             total += sign * score
 
-        # Rotate generation cleanly instead of freezing on capacity
-        if len(self.eval_cache) >= EVAL_CACHE_LIMIT:
+        # Keep the current cache as the previous one and start a new cache
+        if len(self.eval_cache) >= eval_cache_limit:
             self.prev_eval_cache = self.eval_cache
             self.eval_cache = {}
         self.eval_cache[cache_key] = total if player == 1 else -total
         return total
 
-    # ------------------------------------------------------------------
     # Move Generation
-    # ------------------------------------------------------------------
     def generate_captures(self, mine, theirs, sizes, stock):
-        """Generate MVV-sorted opponent gobbles (excludes self-covers to bound quiescence)."""
+        """Generate opponent-covering moves, prioritizing larger victims."""
         moves = []
         s0, s1, _ = sizes
         opp_s0, opp_s1 = theirs & s0, theirs & s1
@@ -309,14 +288,15 @@ class StudentAgent(Agent):
                 while remaining:
                     bit = remaining & -remaining
                     remaining ^= bit
-                    moves.append(((victim_size << 8) + (centrality[dest] << 2) + (2 - size), bit.bit_length() - 1, dest, size))
+                    moves.append(
+                        ((victim_size << 8) + (centrality[dest] << 2) + (2 - size), bit.bit_length() - 1, dest, size))
 
         if len(moves) > 1:
             moves.sort(reverse=True)
         return moves
 
     def generate_ordered(self, mine, theirs, sizes, stock, threat, k0, k1, history_map, exclude=None):
-        """Generate legal moves (except TT `exclude`) ordered by tactics, killers, and history."""
+        """Generate and rank legal moves, excluding the cached move if supplied."""
         s0, s1, s2 = sizes
         destinations = self.open_squares & ~(s0 | s1 | s2)
         allow_moves = self.allow_moves
@@ -373,7 +353,7 @@ class StudentAgent(Agent):
         return [m for _, m in scored]
 
     def generate_raw(self, mine, sizes, stock):
-        """Return unordered list of pseudo-legal (src, dest, size) moves."""
+        """Generate moves without sorting them."""
         moves = []
         s0, s1, s2 = sizes
         destinations = self.open_squares & ~(s0 | s1 | s2)
@@ -396,16 +376,14 @@ class StudentAgent(Agent):
             destinations |= sizes[size]
         return moves
 
-    # ------------------------------------------------------------------
-    # Quiescence & PVS with Safe LMR + Threat Extensions
-    # ------------------------------------------------------------------
+    # Quiescence and main search
     def quiescence(self, code, mine, theirs, sizes, stock, other_stock, player, ply, alpha, beta, q_depth=2):
-        """Resolve volatile opponent-gobbling exchanges past depth 0 to curb horizon errors."""
+        """Explore opponent-covering moves beyond the normal depth limit."""
         self.nodes += 1
         if (self.nodes & 127) == 0 and perf_counter() >= self.deadline:
             raise SearchTimeout
 
-        mate = MATE_SCORE - ply
+        mate = mate_score - ply
         if self.active_wins[mine]:
             return mate
         if self.active_wins[theirs]:
@@ -474,10 +452,8 @@ class StudentAgent(Agent):
                     else:
                         cs2 |= source_bit
 
-            score = -self.quiescence(
-                child_code, child_theirs, child_mine, (cs0, cs1, cs2),
-                other_stock, remaining, opp, ply + 1, -beta, -alpha, q_depth - 1
-            )
+            score = -self.quiescence(child_code, child_theirs, child_mine, (cs0, cs1, cs2),
+                other_stock, remaining, opp, ply + 1, -beta, -alpha, q_depth - 1)
             if score >= beta:
                 return beta
             if score > alpha:
@@ -486,12 +462,12 @@ class StudentAgent(Agent):
         return alpha
 
     def search(self, code, mine, theirs, sizes, stock, other_stock, player, ply, depth, alpha, beta, ext_left=2):
-        """Negamax PVS with normalized TT, Safe LMR (count guard), and threat extensions."""
+        """Search using negamax PVS, late move reductions, and threat extensions."""
         self.nodes += 1
         if (self.nodes & 63) == 0 and perf_counter() >= self.deadline:
             raise SearchTimeout
 
-        mate = MATE_SCORE - ply
+        mate = mate_score - ply
         if self.active_wins[mine]:
             return mate, None
         if self.active_wins[theirs]:
@@ -504,14 +480,14 @@ class StudentAgent(Agent):
         preferred = None
         if entry:
             entry_depth, entry_value, bound, preferred = entry
-            if abs(entry_value) > MATE_SCORE - constants.MAX_PLIES:
+            if abs(entry_value) > mate_score - constants.MAX_PLIES:
                 entry_value = (entry_value - ply) if entry_value > 0 else (entry_value + ply)
             if entry_depth >= depth:
-                if bound == EXACT:
+                if bound == exact:
                     return entry_value, preferred
-                if bound == LOWER and entry_value >= beta:
+                if bound == lower and entry_value >= beta:
                     return entry_value, preferred
-                if bound == UPPER and entry_value <= alpha:
+                if bound == upper and entry_value <= alpha:
                     return entry_value, preferred
 
         win = self.winning_move(code, mine, theirs, sizes, stock, player)
@@ -520,9 +496,9 @@ class StudentAgent(Agent):
 
         if depth == 0:
             val = self.quiescence(code, mine, theirs, sizes, stock, other_stock, player, ply, alpha, beta)
-            bound = UPPER if val <= alpha else (LOWER if val >= beta else EXACT)
+            bound = upper if val <= alpha else (lower if val >= beta else exact)
             norm_val = val
-            if abs(val) > MATE_SCORE - constants.MAX_PLIES:
+            if abs(val) > mate_score - constants.MAX_PLIES:
                 norm_val = (val + ply) if val > 0 else (val - ply)
             if not entry or entry[0] <= 0:
                 self.table[key] = (0, norm_val, bound, None)
@@ -544,6 +520,7 @@ class StudentAgent(Agent):
 
         opponent_threat = self.winning_move(code, theirs, mine, sizes, other_stock, opp)
         in_threat = opponent_threat is not None
+        # Extend by one ply near the depth limit if the opponent threatens a win.
         if in_threat and depth == 1 and ext_left > 0:
             next_depth = 1
             child_ext = ext_left - 1
@@ -551,7 +528,7 @@ class StudentAgent(Agent):
             next_depth = depth - 1
             child_ext = ext_left
 
-        # Stage 1: Test TT preferred move before generating siblings
+        # Try the cached best move before generating the remaining moves
         if preferred is not None:
             src, dest, size = preferred
             dest_bit = bits[dest]
@@ -599,10 +576,8 @@ class StudentAgent(Agent):
                         cs2 |= source_bit
 
             if not illegal_expose:
-                val, _ = self.search(
-                    child_code, child_theirs, child_mine, (cs0, cs1, cs2),
-                    other_stock, remaining, opp, ply + 1, next_depth, -beta, -alpha, child_ext
-                )
+                val, _ = self.search(child_code, child_theirs, child_mine, (cs0, cs1, cs2),
+                    other_stock, remaining, opp, ply + 1, next_depth, -beta, -alpha, child_ext)
                 val = -val
 
             searched_any = True
@@ -614,13 +589,13 @@ class StudentAgent(Agent):
             if alpha >= beta:
                 history_map[preferred] = history_map.get(preferred, 0) + depth * depth
                 norm_best = best_val
-                if abs(best_val) > MATE_SCORE - constants.MAX_PLIES:
+                if abs(best_val) > mate_score - constants.MAX_PLIES:
                     norm_best = (best_val + ply) if best_val > 0 else (best_val - ply)
                 if not entry or depth >= entry[0]:
-                    self.table[key] = (depth, norm_best, LOWER, best_move)
+                    self.table[key] = (depth, norm_best, lower, best_move)
                 return best_val, best_move
 
-        # Stage 2: Order remaining moves
+        # Generate and rank the remaining moves
         ordered_moves = self.generate_ordered(
             mine, theirs, sizes, stock, opponent_threat,
             killers[0], killers[1], history_map, exclude=preferred
@@ -697,16 +672,9 @@ class StudentAgent(Agent):
                     )
                     val = -val
                 else:
-                    # Safe LMR with exact near-line count guard (protects new double-threats/forks)
-                    do_lmr = (
-                        depth >= 3
-                        and move_count >= lmr_min_idx
-                        and not in_threat
-                        and not is_gobble
-                        and move != k0
-                        and move != k1
-                        and len(active_near[child_mine]) <= num_near_before
-                    )
+                    # Reduce late quiet moves only if they do not increase the near-line count
+                    do_lmr = (depth >= 3 and move_count >= lmr_min_idx and not in_threat and not is_gobble
+                              and move != k0 and move != k1 and len(active_near[child_mine]) <= num_near_before)
                     if do_lmr:
                         red = 2 if (depth >= 5 and move_count >= 14) else 1
                         red_depth = next_depth - red
@@ -750,9 +718,9 @@ class StudentAgent(Agent):
                 history_map[move] = history_map.get(move, 0) + depth * depth
                 break
 
-        bound = UPPER if best_val <= initial_alpha else (LOWER if best_val >= beta else EXACT)
+        bound = upper if best_val <= initial_alpha else (lower if best_val >= beta else exact)
         norm_best = best_val
-        if abs(best_val) > MATE_SCORE - constants.MAX_PLIES:
+        if abs(best_val) > mate_score - constants.MAX_PLIES:
             norm_best = (best_val + ply) if best_val > 0 else (best_val - ply)
 
         if not entry or depth >= entry[0]:
@@ -760,22 +728,20 @@ class StudentAgent(Agent):
 
         return best_val, best_move
 
-    # ------------------------------------------------------------------
-    # Step Interface
-    # ------------------------------------------------------------------
+    # Choose a move
     def step(self, board, reserves, player, opponent):
-        """Run iterative-deepening PVS within 1.78s and return Move."""
-        self.deadline = perf_counter() + min(TIME_BUDGET, constants.STEP_TIME_LIMIT - 0.22)
+        """Use iterative deepening to choose a move within the time budget."""
+        self.deadline = perf_counter() + min(time_budget, constants.STEP_TIME_LIMIT - 0.22)
         self.nodes = 0
         self.completed_depth = 0
         self.killer_moves.clear()
 
-        # Trim shallow TT entries between turns once TABLE_LIMIT is exceeded
-        if len(self.table) > TABLE_LIMIT:
+        # Remove shallow entries first if the transposition table is too large
+        if len(self.table) > table_limit:
             self.table = {k: v for k, v in self.table.items() if v[0] > 0}
-            if len(self.table) > TABLE_LIMIT:
+            if len(self.table) > table_limit:
                 self.table = {k: v for k, v in self.table.items() if v[0] > 1}
-                if len(self.table) > TABLE_LIMIT:
+                if len(self.table) > table_limit:
                     self.table.clear()
 
         hmap = self.history[player]
@@ -806,22 +772,18 @@ class StudentAgent(Agent):
         if not moves:
             return None
 
+        # Keep a fallback in case the first search iteration times out.
         best_move = moves[0]
 
         for depth in range(1, constants.MAX_PLIES - ply + 1):
             try:
-                score, move = self.search(
-                    code, mine, theirs, sizes, *stocks,
-                    player, ply, depth, -inf, inf
-                )
+                score, move = self.search(code, mine, theirs, sizes, *stocks, player, ply, depth, -inf, inf)
             except SearchTimeout:
                 break
-
             if move is not None:
                 best_move = move
                 self.completed_depth = depth
-
-            if abs(score) >= MATE_SCORE - constants.MAX_PLIES:
+            if abs(score) >= mate_score - constants.MAX_PLIES:
                 break
 
         src, dest, size = best_move
