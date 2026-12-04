@@ -1,9 +1,7 @@
-"""Goblet Gobblers agent (julia13).
-
-Uses iterative deepening, PVS, bitboards, and a game-specific evaluation.
-Compared with julia12, this version rotates the evaluation cache, prunes
-shallow transposition entries between turns, and avoids reducing moves
-that increase the number of near-winning lines.
+"""
+Goblet Gobblers agent (titled "julia13")
+By Julia Grenier (261113244), Boramie Ham (261176660), Eugenia Sun (261176744)
+Uses iterative deepening, PVS, bitboards and our defined evaluation function
 """
 from math import inf
 from time import perf_counter
